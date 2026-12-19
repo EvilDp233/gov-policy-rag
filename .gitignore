@@ -1,0 +1,45 @@
+# Environment & Secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+
+# Java / Maven
+target/
+*.jar
+*.war
+*.class
+*.log
+hs_err_pid*
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Frontend / Node
+node_modules/
+dist/
+.vite/
+*.local
+
+# Local runtime DB / data / uploads
+*.db
+*.sqlite
+*.sqlite3
+*.mv.db
+*.trace.db
+uploads/
+logs/
+tmp/
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
