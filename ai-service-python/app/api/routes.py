@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Dict, List, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException
 
@@ -65,6 +66,36 @@ def get_runtime_config() -> Dict:
     }
 
 
+def _persist_local_env() -> None:
+    """将管理员在配置中心修改的模型参数同步落盘到本地 .env（已在 .gitignore 中屏蔽，重启不丢失）。"""
+    env_path = Path(__file__).resolve().parents[3] / ".env"
+    updates = {
+        "LLM_PROVIDER": settings.LLM_PROVIDER,
+        "LLM_BASE_URL": settings.LLM_BASE_URL,
+        "LLM_API_KEY": settings.LLM_API_KEY,
+        "LLM_MODEL": settings.LLM_MODEL,
+        "OLLAMA_BASE_URL": settings.OLLAMA_BASE_URL,
+        "OLLAMA_MODEL": settings.OLLAMA_MODEL,
+        "REFUSAL_THRESHOLD": str(settings.REFUSAL_THRESHOLD),
+    }
+    lines: List[str] = []
+    seen = set()
+    if env_path.exists():
+        for raw in env_path.read_text(encoding="utf-8").splitlines():
+            stripped = raw.strip()
+            if stripped and not stripped.startswith("#") and "=" in stripped:
+                k = stripped.split("=", 1)[0].strip()
+                if k in updates:
+                    lines.append(f"{k}={updates[k]}")
+                    seen.add(k)
+                    continue
+            lines.append(raw)
+    for k, v in updates.items():
+        if k not in seen:
+            lines.append(f"{k}={v}")
+    env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 @router.put("/config", dependencies=[Depends(verify_internal_token)])
 def update_runtime_config(req: RuntimeConfigUpdate) -> Dict:
     if req.llm_provider is not None:
@@ -81,6 +112,7 @@ def update_runtime_config(req: RuntimeConfigUpdate) -> Dict:
         settings.OLLAMA_MODEL = req.ollama_model.strip()
     if req.refusal_threshold is not None:
         settings.REFUSAL_THRESHOLD = float(req.refusal_threshold)
+    _persist_local_env()
     return get_runtime_config()
 
 
