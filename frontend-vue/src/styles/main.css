@@ -35,3 +35,47 @@ html, body, #app {
   color: #b91c1c !important;
   border-color: #fecaca !important;
 }
+
+.md-h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 8px 0 6px;
+  color: #0f172a;
+}
+.md-h3 {
+  font-size: 14.5px;
+  font-weight: 700;
+  margin: 10px 0 6px;
+  color: #1e3a8a;
+}
+.md-p {
+  margin: 5px 0;
+  line-height: 1.7;
+}
+.md-quote {
+  margin: 8px 0;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border-left: 3.5px solid #2563eb;
+  border-radius: 0 6px 6px 0;
+  color: #334155;
+  line-height: 1.7;
+}
+.md-ul {
+  margin: 6px 0;
+  padding-left: 20px;
+  line-height: 1.7;
+}
+.md-code {
+  background: #e2e8f0;
+  color: #0f172a;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+}
+.md-hr {
+  border: none;
+  border-top: 1px dashed #cbd5e1;
+  margin: 10px 0;
+}

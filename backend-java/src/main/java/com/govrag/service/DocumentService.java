@@ -160,6 +160,16 @@ public class DocumentService {
         return aiServiceClient.getDocumentChunks(docId);
     }
 
+    public Map<String, Object> getDocumentDetail(UserPrincipal user, Long docId) {
+        PolicyDocument doc = requireDoc(docId);
+        if (!user.canAccessDocument(doc.getDepartment(), doc.getSecurityLevel())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "当前密级或部门权限不足，禁止查阅该制度全文");
+        }
+        Map<String, Object> m = toSummaryMap(doc);
+        m.put("contentText", doc.getContentText());
+        return m;
+    }
+
     public Map<String, Object> updateStatus(UserPrincipal user, Long docId, String status) {
         PolicyDocument doc = requireDoc(docId);
         if (!user.isAdmin()) {

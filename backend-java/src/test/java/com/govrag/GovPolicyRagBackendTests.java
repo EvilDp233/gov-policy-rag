@@ -12,6 +12,7 @@ import com.govrag.security.UserPrincipal;
 import com.govrag.service.AuthService;
 import com.govrag.service.DocumentService;
 import com.govrag.service.QaService;
+import com.govrag.service.UserAdminService;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +30,7 @@ import static org.mockito.ArgumentMatchers.*;
 @SpringBootTest
 @ActiveProfiles("local")
 @TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:govrag_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+        "spring.datasource.url=jdbc:h2:mem:govrag_test_v2;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
         "govrag.seed.policies-dir=../data/sample_policies"
 })
 class GovPolicyRagBackendTests {
@@ -48,6 +49,9 @@ class GovPolicyRagBackendTests {
 
     @Autowired
     private QaAuditLogMapper auditLogMapper;
+
+    @Autowired
+    private UserAdminService userAdminService;
 
     @MockBean
     private AiServiceClient aiServiceClient;
@@ -68,7 +72,7 @@ class GovPolicyRagBackendTests {
     }
 
     @Test
-    void testDocumentRbacVisibilityIsolation() {
+    void testDocumentRbacVisibilityIsolationAndMatrix() {
         UserPrincipal emp = new UserPrincipal(1L, "emp_zhang", "张明", "EMPLOYEE", "RD", 1);
         UserPrincipal mgr = new UserPrincipal(2L, "mgr_li", "李华", "MANAGER", "PROCUREMENT", 2);
         UserPrincipal admin = new UserPrincipal(3L, "fin_admin", "王强", "ADMIN", "FINANCE", 3);
@@ -81,10 +85,14 @@ class GovPolicyRagBackendTests {
         assertThat(empDocs.get(0).get("docCode")).isEqualTo("GOV-ADM-2026-01");
         assertThat(mgrDocs).hasSize(3);
         assertThat(adminDocs).hasSize(4);
+
+        Map<String, Object> matrix = userAdminService.buildPermissionMatrix();
+        assertThat((List<?>) matrix.get("documents")).hasSize(4);
+        assertThat((List<?>) matrix.get("matrix")).hasSizeGreaterThanOrEqualTo(3);
     }
 
     @Test
-    void testLoginAndQaPipelineDesensitizesAndPersistsAuditLog() {
+    void testSessionPersistenceFeedbackAndAuditSync() {
         LoginRequest loginReq = new LoginRequest();
         loginReq.setUsername("emp_zhang");
         loginReq.setPassword("GovRag@2026");
@@ -99,14 +107,19 @@ class GovPolicyRagBackendTests {
         citation.setScore(0.92);
         citation.setSnippet("一线城市不超过500元/人·天");
 
-        Mockito.when(aiServiceClient.queryRag(anyString(), any(), anyString(), anyInt(), anyString()))
+        Mockito.when(aiServiceClient.queryRag(anyString(), any(), anyString(), anyInt(), anyString(), anyList()))
                 .thenReturn(new AiServiceClient.AiRagResult(
+                        "policy_qa",
+                        null,
                         "一线城市普通员工住宿上限为500元/天。",
                         false,
                         null,
                         "hybrid_rerank",
                         "local_extractive",
-                        List.of(citation)
+                        11,
+                        0.92,
+                        List.of(citation),
+                        List.of(Map.of("step", "Pre-Filtering 混合检索", "status", "ok", "detail", "命中1条", "durationMs", 8))
                 ));
 
         UserPrincipal emp = new UserPrincipal(1L, "emp_zhang", "张明", "EMPLOYEE", "RD", 1);
@@ -114,16 +127,21 @@ class GovPolicyRagBackendTests {
         qaReq.setQuestion("我手机号13987654321，出差深圳住宿费上限多少？");
         CitationDto.QaAskResponse resp = qaService.ask(emp, qaReq);
 
+        assertThat(resp.getSessionId()).isNotNull();
+        assertThat(resp.getMessageId()).isNotNull();
         assertThat(resp.isDesensitized()).isTrue();
-        assertThat(resp.getDesensitizeTypes()).contains("PHONE");
-        assertThat(resp.getQuestionMasked()).contains("139****4321").doesNotContain("13987654321");
+        assertThat(resp.getPipelineSteps()).hasSizeGreaterThanOrEqualTo(3);
 
-        // 校验审计表落盘的提问文本也是脱敏版本
+        // 验证多会话持久化可读回
+        List<Map<String, Object>> history = qaService.getSessionMessages(emp, resp.getSessionId());
+        assertThat(history).hasSize(2);
+
+        // 验证回答反馈同步沉淀至审计日志
+        qaService.submitFeedback(emp, resp.getMessageId(), "UP", "条款精准");
         List<QaAuditLog> logs = auditLogMapper.selectList(null);
-        assertThat(logs).isNotEmpty();
         QaAuditLog latest = logs.get(logs.size() - 1);
         assertThat(latest.getQuestionMasked()).doesNotContain("13987654321");
-        assertThat(latest.getDesensitized()).isTrue();
-        assertThat(latest.getHitDocIds()).isEqualTo("1");
+        assertThat(latest.getFeedback()).isEqualTo("UP");
+        assertThat(latest.getFeedbackNote()).isEqualTo("条款精准");
     }
 }

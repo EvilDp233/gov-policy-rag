@@ -51,7 +51,29 @@ CREATE TABLE IF NOT EXISTS qa_audit_log (
     refusal_reason      VARCHAR(255),
     llm_provider        VARCHAR(32)  NOT NULL,
     latency_ms          INT          NOT NULL,
+    feedback            VARCHAR(16),
+    feedback_note       VARCHAR(500),
     created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS qa_session (
+    id              BIGSERIAL PRIMARY KEY,
+    user_id         BIGINT       NOT NULL REFERENCES sys_user(id),
+    title           VARCHAR(120) NOT NULL,
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS qa_message (
+    id              BIGSERIAL PRIMARY KEY,
+    session_id      BIGINT       NOT NULL REFERENCES qa_session(id) ON DELETE CASCADE,
+    trace_id        VARCHAR(64),
+    role            VARCHAR(16)  NOT NULL,
+    content         TEXT         NOT NULL,
+    meta_json       TEXT,
+    feedback        VARCHAR(16),
+    feedback_note   VARCHAR(500),
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_audit_created ON qa_audit_log (created_at DESC);

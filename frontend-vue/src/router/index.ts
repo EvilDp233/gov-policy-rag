@@ -12,9 +12,15 @@ const router = createRouter({
     {
       path: '/',
       component: () => import('@/layout/MainLayout.vue'),
-      redirect: '/chat',
+      redirect: '/dashboard',
       meta: { requiresAuth: true },
       children: [
+        {
+          path: 'dashboard',
+          name: 'Dashboard',
+          component: () => import('@/views/DashboardView.vue'),
+          meta: { title: '合规总览工作台' }
+        },
         {
           path: 'chat',
           name: 'Chat',
@@ -28,16 +34,28 @@ const router = createRouter({
           meta: { title: '制度知识库管理' }
         },
         {
+          path: 'rbac',
+          name: 'RbacMatrix',
+          component: () => import('@/views/RbacMatrixView.vue'),
+          meta: { title: 'RBAC 用户与权限矩阵', requiresAdmin: true }
+        },
+        {
           path: 'audit',
           name: 'Audit',
           component: () => import('@/views/AuditLogsView.vue'),
-          meta: { title: '安全审计日志', requiresAdmin: true }
+          meta: { title: '全链路安全审计', requiresAdmin: true }
         },
         {
           path: 'evaluation',
           name: 'Evaluation',
           component: () => import('@/views/EvaluationView.vue'),
-          meta: { title: '离线质量评测看板', requiresAdmin: true }
+          meta: { title: '离线评测看板', requiresAdmin: true }
+        },
+        {
+          path: 'settings',
+          name: 'Settings',
+          component: () => import('@/views/SettingsView.vue'),
+          meta: { title: '模型与安全策略配置', requiresAdmin: true }
         }
       ]
     }
@@ -50,10 +68,10 @@ router.beforeEach((to) => {
     return '/login'
   }
   if (to.path === '/login' && auth.isAuthenticated) {
-    return '/chat'
+    return '/dashboard'
   }
   if (to.meta.requiresAdmin && !auth.isAdmin) {
-    return '/chat'
+    return '/dashboard'
   }
   return true
 })

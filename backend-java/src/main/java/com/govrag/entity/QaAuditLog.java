@@ -25,6 +25,8 @@ public class QaAuditLog {
     private String refusalReason;
     private String llmProvider;
     private Integer latencyMs;
+    private String feedback;
+    private String feedbackNote;
     private LocalDateTime createdAt;
 
     public Long getId() { return id; }
@@ -59,6 +61,10 @@ public class QaAuditLog {
     public void setLlmProvider(String llmProvider) { this.llmProvider = llmProvider; }
     public Integer getLatencyMs() { return latencyMs; }
     public void setLatencyMs(Integer latencyMs) { this.latencyMs = latencyMs; }
+    public String getFeedback() { return feedback; }
+    public void setFeedback(String feedback) { this.feedback = feedback; }
+    public String getFeedbackNote() { return feedbackNote; }
+    public void setFeedbackNote(String feedbackNote) { this.feedbackNote = feedbackNote; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

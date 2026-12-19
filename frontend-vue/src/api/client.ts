@@ -34,8 +34,19 @@ export interface CitationItem {
   score: number
 }
 
+export interface PipelineStepItem {
+  step: string
+  status: 'ok' | 'warn' | 'blocked'
+  detail: string
+  durationMs: number
+}
+
 export interface QaAskResponse {
+  sessionId: number
+  messageId: number
   traceId: string
+  intent: 'greeting' | 'capability_help' | 'policy_qa'
+  rewrittenQuery: string | null
   answer: string
   refused: boolean
   refusalReason: string | null
@@ -45,7 +56,10 @@ export interface QaAskResponse {
   retrievalStrategy: string
   llmProvider: string
   latencyMs: number
+  authorizedPoolSize: number
+  maxConfidence: number
   citations: CitationItem[]
+  pipelineSteps: PipelineStepItem[]
 }
 
 const http = axios.create({
@@ -99,14 +113,29 @@ export const healthApi = {
   check: () => http.get<ApiEnvelope<any>>('/health').then((r) => r.data.data)
 }
 
+export const dashboardApi = {
+  overview: () => http.get<ApiEnvelope<any>>('/dashboard/overview').then((r) => r.data.data)
+}
+
+export const sessionApi = {
+  list: () => http.get<ApiEnvelope<any[]>>('/sessions').then((r) => r.data.data),
+  create: (title?: string) => http.post<ApiEnvelope<any>>('/sessions', { title }).then((r) => r.data.data),
+  messages: (id: number) => http.get<ApiEnvelope<any[]>>(`/sessions/${id}/messages`).then((r) => r.data.data),
+  remove: (id: number) => http.delete<ApiEnvelope<any>>(`/sessions/${id}`).then((r) => r.data.data)
+}
+
 export const qaApi = {
-  ask: (question: string, strategy = 'hybrid_rerank', topK = 5) =>
-    http.post<ApiEnvelope<QaAskResponse>>('/qa/ask', { question, strategy, topK }).then((r) => r.data.data)
+  ask: (question: string, strategy = 'hybrid_rerank', topK = 5, sessionId?: number | null) =>
+    http.post<ApiEnvelope<QaAskResponse>>('/qa/ask', { question, strategy, topK, sessionId: sessionId || undefined }).then((r) => r.data.data),
+  feedback: (messageId: number, feedback: 'UP' | 'DOWN', note?: string) =>
+    http.post<ApiEnvelope<any>>(`/qa/messages/${messageId}/feedback`, { feedback, note }).then((r) => r.data.data)
 }
 
 export const docApi = {
   list: (params?: Record<string, any>) =>
     http.get<ApiEnvelope<any[]>>('/documents', { params }).then((r) => r.data.data),
+  detail: (id: number) =>
+    http.get<ApiEnvelope<any>>(`/documents/${id}`).then((r) => r.data.data),
   upload: (formData: FormData) =>
     http.post<ApiEnvelope<any>>('/documents/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
@@ -119,6 +148,13 @@ export const docApi = {
     http.delete<ApiEnvelope<any>>(`/documents/${id}`).then((r) => r.data.data),
   syncAll: () =>
     http.post<ApiEnvelope<any>>('/documents/sync-all').then((r) => r.data.data)
+}
+
+export const userAdminApi = {
+  list: () => http.get<ApiEnvelope<any[]>>('/users').then((r) => r.data.data),
+  create: (payload: Record<string, any>) => http.post<ApiEnvelope<any>>('/users', payload).then((r) => r.data.data),
+  update: (id: number, payload: Record<string, any>) => http.patch<ApiEnvelope<any>>(`/users/${id}`, payload).then((r) => r.data.data),
+  matrix: () => http.get<ApiEnvelope<any>>('/users/permission-matrix').then((r) => r.data.data)
 }
 
 export const auditApi = {
@@ -135,4 +171,10 @@ export const evalApi = {
   run: (runName?: string, topK = 5) =>
     http.post<ApiEnvelope<any>>('/eval/run', { runName, topK }).then((r) => r.data.data),
   detail: (id: number) => http.get<ApiEnvelope<any>>(`/eval/runs/${id}`).then((r) => r.data.data)
+}
+
+export const settingsApi = {
+  getAi: () => http.get<ApiEnvelope<any>>('/settings/ai').then((r) => r.data.data),
+  updateAi: (payload: Record<string, any>) => http.put<ApiEnvelope<any>>('/settings/ai', payload).then((r) => r.data.data),
+  testAi: () => http.post<ApiEnvelope<any>>('/settings/ai/test').then((r) => r.data.data)
 }

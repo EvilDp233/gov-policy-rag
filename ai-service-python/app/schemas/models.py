@@ -11,6 +11,11 @@ class AuthContext(BaseModel):
     clearance_level: int = Field(..., ge=1, le=3, description="1=PUBLIC, 2=INTERNAL, 3=CONFIDENTIAL")
 
 
+class HistoryTurn(BaseModel):
+    role: str = Field(..., pattern="^(user|assistant)$")
+    content: str
+
+
 class IndexUpsertRequest(BaseModel):
     doc_id: int
     doc_code: str
@@ -57,6 +62,7 @@ class RagQueryRequest(BaseModel):
     top_k: int = Field(default=5, ge=1, le=10)
     trace_id: Optional[str] = None
     force_extractive: bool = False
+    history: List[HistoryTurn] = Field(default_factory=list)
 
 
 class CitationItem(BaseModel):
@@ -72,15 +78,37 @@ class CitationItem(BaseModel):
     score: float
 
 
+class PipelineStep(BaseModel):
+    step: str
+    status: str  # ok | warn | blocked
+    detail: str
+    duration_ms: int = 0
+
+
 class RagQueryResponse(BaseModel):
     trace_id: str
+    intent: str = "policy_qa"  # greeting | capability_help | policy_qa
+    rewritten_query: Optional[str] = None
     answer: str
     refused: bool
     refusal_reason: Optional[str] = None
     retrieval_strategy: str
     llm_provider: str
     latency_ms: int
+    authorized_pool_size: int = 0
+    max_confidence: float = 0.0
     citations: List[CitationItem] = Field(default_factory=list)
+    pipeline_steps: List[PipelineStep] = Field(default_factory=list)
+
+
+class RuntimeConfigUpdate(BaseModel):
+    llm_provider: Optional[str] = Field(default=None, pattern="^(openai_compat|ollama|local_extractive)$")
+    llm_base_url: Optional[str] = None
+    llm_api_key: Optional[str] = None
+    llm_model: Optional[str] = None
+    ollama_base_url: Optional[str] = None
+    ollama_model: Optional[str] = None
+    refusal_threshold: Optional[float] = Field(default=None, ge=0.1, le=0.9)
 
 
 class StrategyMetrics(BaseModel):

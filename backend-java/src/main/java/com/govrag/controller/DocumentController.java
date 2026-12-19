@@ -75,6 +75,15 @@ public class DocumentController {
         return ApiResponse.ok(documentService.createDocument(user, req, file));
     }
 
+    @GetMapping("/{id}")
+    @Operation(summary = "经 RBAC 校验后获取制度完整原文")
+    public ApiResponse<Map<String, Object>> detail(
+            @AuthenticationPrincipal UserPrincipal user,
+            @PathVariable Long id
+    ) {
+        return ApiResponse.ok(documentService.getDocumentDetail(user, id));
+    }
+
     @GetMapping("/{id}/chunks")
     @Operation(summary = "查看指定制度的条款切片列表")
     public ApiResponse<List<Map<String, Object>>> chunks(

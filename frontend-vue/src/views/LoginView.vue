@@ -85,7 +85,7 @@ async function handleLogin() {
   try {
     const user = await auth.login(form.value.username, form.value.password)
     ElMessage.success(`欢迎回来，${user.displayName}`)
-    router.push('/chat')
+    router.push('/dashboard')
   } finally {
     loading.value = false
   }

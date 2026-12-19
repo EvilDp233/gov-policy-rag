@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public class QaAskRequest {
+    private Long sessionId;
+
     @NotBlank(message = "提问内容不能为空")
     @Size(max = 2000, message = "提问长度不能超过 2000 字符")
     private String question;
@@ -16,6 +18,8 @@ public class QaAskRequest {
     @Max(10)
     private Integer topK = 5;
 
+    public Long getSessionId() { return sessionId; }
+    public void setSessionId(Long sessionId) { this.sessionId = sessionId; }
     public String getQuestion() { return question; }
     public void setQuestion(String question) { this.question = question; }
     public String getStrategy() { return strategy; }

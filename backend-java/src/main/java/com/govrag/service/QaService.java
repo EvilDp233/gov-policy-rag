@@ -1,5 +1,6 @@
 package com.govrag.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.govrag.client.AiServiceClient;
 import com.govrag.common.BizException;
@@ -10,14 +11,22 @@ import com.govrag.desensitize.PiiDesensitizer;
 import com.govrag.dto.CitationDto;
 import com.govrag.dto.QaAskRequest;
 import com.govrag.entity.QaAuditLog;
+import com.govrag.entity.QaMessage;
+import com.govrag.entity.QaSession;
 import com.govrag.mapper.QaAuditLogMapper;
+import com.govrag.mapper.QaMessageMapper;
+import com.govrag.mapper.QaSessionMapper;
 import com.govrag.ratelimit.RateLimiterService;
+import com.govrag.security.SecurityLevel;
 import com.govrag.security.UserPrincipal;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -30,6 +39,8 @@ public class QaService {
     private final RateLimiterService rateLimiterService;
     private final AiServiceClient aiServiceClient;
     private final QaAuditLogMapper auditLogMapper;
+    private final QaSessionMapper sessionMapper;
+    private final QaMessageMapper messageMapper;
     private final ObjectMapper objectMapper;
     private final int maxRequestsPerMinute;
 
@@ -38,6 +49,8 @@ public class QaService {
             RateLimiterService rateLimiterService,
             AiServiceClient aiServiceClient,
             QaAuditLogMapper auditLogMapper,
+            QaSessionMapper sessionMapper,
+            QaMessageMapper messageMapper,
             ObjectMapper objectMapper,
             @Value("${govrag.rate-limit.qa-requests-per-minute:30}") int maxRequestsPerMinute
     ) {
@@ -45,8 +58,93 @@ public class QaService {
         this.rateLimiterService = rateLimiterService;
         this.aiServiceClient = aiServiceClient;
         this.auditLogMapper = auditLogMapper;
+        this.sessionMapper = sessionMapper;
+        this.messageMapper = messageMapper;
         this.objectMapper = objectMapper;
         this.maxRequestsPerMinute = maxRequestsPerMinute;
+    }
+
+    public List<Map<String, Object>> listSessions(UserPrincipal user) {
+        List<QaSession> list = sessionMapper.selectList(
+                new LambdaQueryWrapper<QaSession>()
+                        .eq(QaSession::getUserId, user.getUserId())
+                        .orderByDesc(QaSession::getUpdatedAt, QaSession::getId)
+        );
+        return list.stream().map(s -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", s.getId());
+            m.put("title", s.getTitle());
+            m.put("createdAt", s.getCreatedAt());
+            m.put("updatedAt", s.getUpdatedAt());
+            return m;
+        }).toList();
+    }
+
+    public Map<String, Object> createSession(UserPrincipal user, String title) {
+        LocalDateTime now = LocalDateTime.now();
+        QaSession s = new QaSession();
+        s.setUserId(user.getUserId());
+        s.setTitle(title != null && !title.isBlank() ? title.trim() : "新合规会话");
+        s.setCreatedAt(now);
+        s.setUpdatedAt(now);
+        sessionMapper.insert(s);
+        return Map.of("id", s.getId(), "title", s.getTitle(), "createdAt", s.getCreatedAt(), "updatedAt", s.getUpdatedAt());
+    }
+
+    public void deleteSession(UserPrincipal user, Long sessionId) {
+        QaSession s = requireOwnedSession(user, sessionId);
+        messageMapper.delete(new LambdaQueryWrapper<QaMessage>().eq(QaMessage::getSessionId, s.getId()));
+        sessionMapper.deleteById(s.getId());
+    }
+
+    public List<Map<String, Object>> getSessionMessages(UserPrincipal user, Long sessionId) {
+        requireOwnedSession(user, sessionId);
+        List<QaMessage> msgs = messageMapper.selectList(
+                new LambdaQueryWrapper<QaMessage>()
+                        .eq(QaMessage::getSessionId, sessionId)
+                        .orderByAsc(QaMessage::getId)
+        );
+        return msgs.stream().map(msg -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", msg.getId());
+            m.put("sessionId", msg.getSessionId());
+            m.put("traceId", msg.getTraceId());
+            m.put("role", msg.getRole());
+            m.put("content", msg.getContent());
+            m.put("meta", parseMetaSafe(msg.getMetaJson()));
+            m.put("feedback", msg.getFeedback());
+            m.put("feedbackNote", msg.getFeedbackNote());
+            m.put("createdAt", msg.getCreatedAt());
+            return m;
+        }).toList();
+    }
+
+    public Map<String, Object> submitFeedback(UserPrincipal user, Long messageId, String feedback, String note) {
+        QaMessage msg = messageMapper.selectById(messageId);
+        if (msg == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "消息记录不存在");
+        }
+        requireOwnedSession(user, msg.getSessionId());
+        String fb = feedback != null ? feedback.trim().toUpperCase() : "";
+        if (!"UP".equals(fb) && !"DOWN".equals(fb)) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "反馈类型仅支持 UP 或 DOWN");
+        }
+        msg.setFeedback(fb);
+        msg.setFeedbackNote(note != null ? note.trim() : null);
+        messageMapper.updateById(msg);
+
+        // 同步沉淀至全链路审计表，构建 RAG 质量反馈闭环
+        if (msg.getTraceId() != null) {
+            QaAuditLog audit = auditLogMapper.selectOne(
+                    new LambdaQueryWrapper<QaAuditLog>().eq(QaAuditLog::getTraceId, msg.getTraceId())
+            );
+            if (audit != null) {
+                audit.setFeedback(fb);
+                audit.setFeedbackNote(msg.getFeedbackNote());
+                auditLogMapper.updateById(audit);
+            }
+        }
+        return Map.of("messageId", msg.getId(), "feedback", fb, "feedbackNote", msg.getFeedbackNote() != null ? msg.getFeedbackNote() : "");
     }
 
     public CitationDto.QaAskResponse ask(UserPrincipal user, QaAskRequest req) {
@@ -64,19 +162,89 @@ public class QaService {
                 : "hybrid_rerank";
         int topK = req.getTopK() != null ? req.getTopK() : 5;
 
-        // 3. 输入端敏感信息（PII）脱敏——敏感明文绝不送往 AI 微服务和日志库
+        // 3. 输入端敏感信息（PII）脱敏——敏感明文绝不送往 AI 微服务、会话表和审计库
         DesensitizeResult inputMask = piiDesensitizer.desensitize(req.getQuestion().trim());
 
-        // 4. 调用 Python AI 微服务（强制透传服务端解析的 JWT 权限上下文）
+        // 4. 绑定或自动创建持久化会话，并加载最近 3 轮历史用于多轮指代消解
+        QaSession session = resolveOrCreateSession(user, req.getSessionId(), inputMask.getMaskedText());
+        List<Map<String, String>> recentHistory = loadRecentHistory(session.getId());
+
+        // 5. 写入脱敏后的用户消息
+        QaMessage userMsg = new QaMessage();
+        userMsg.setSessionId(session.getId());
+        userMsg.setTraceId(traceId);
+        userMsg.setRole("user");
+        userMsg.setContent(inputMask.getMaskedText());
+        userMsg.setCreatedAt(LocalDateTime.now());
+        messageMapper.insert(userMsg);
+
+        // 6. 调用 Python AI 微服务（强制透传服务端解析的 JWT 权限上下文与历史对话）
         AiServiceClient.AiRagResult aiRes = aiServiceClient.queryRag(
-                inputMask.getMaskedText(), user, strategy, topK, traceId
+                inputMask.getMaskedText(), user, strategy, topK, traceId, recentHistory
         );
 
-        // 5. 输出端二次脱敏校验
+        // 7. 输出端二次脱敏校验
         DesensitizeResult outputMask = piiDesensitizer.desensitize(aiRes.answer());
         int latencyMs = (int) ((System.nanoTime() - startNs) / 1_000_000L);
 
-        // 6. 写入全链路审计日志
+        // 8. 组合全链路安全流水线步骤（Java 网关层 + Python 检索层）
+        List<Map<String, Object>> fullSteps = new ArrayList<>();
+        fullSteps.add(Map.of(
+                "step", "JWT + RBAC 鉴权",
+                "status", "ok",
+                "detail", SecurityLevel.deptLabel(user.getDepartment()) + " · " + SecurityLevel.label(user.getClearanceLevel()),
+                "durationMs", 1
+        ));
+        fullSteps.add(Map.of(
+                "step", "PII 双端脱敏网关",
+                "status", inputMask.isDesensitized() ? "warn" : "ok",
+                "detail", inputMask.isDesensitized()
+                        ? "已自动掩码敏感信息：" + String.join(", ", inputMask.getTypes())
+                        : "未检出个人敏感信息",
+                "durationMs", 1
+        ));
+        if (aiRes.pipelineSteps() != null) {
+            fullSteps.addAll(aiRes.pipelineSteps());
+        }
+
+        // 9. 组装响应对象
+        CitationDto.QaAskResponse response = new CitationDto.QaAskResponse();
+        response.setSessionId(session.getId());
+        response.setTraceId(traceId);
+        response.setIntent(aiRes.intent());
+        response.setRewrittenQuery(aiRes.rewrittenQuery());
+        response.setAnswer(outputMask.getMaskedText());
+        response.setRefused(aiRes.refused());
+        response.setRefusalReason(aiRes.refusalReason());
+        response.setDesensitized(inputMask.isDesensitized());
+        response.setDesensitizeTypes(inputMask.getTypes());
+        response.setQuestionMasked(inputMask.getMaskedText());
+        response.setRetrievalStrategy(aiRes.retrievalStrategy());
+        response.setLlmProvider(aiRes.llmProvider());
+        response.setLatencyMs(latencyMs);
+        response.setAuthorizedPoolSize(aiRes.authorizedPoolSize());
+        response.setMaxConfidence(aiRes.maxConfidence());
+        response.setCitations(aiRes.citations());
+        response.setPipelineSteps(fullSteps);
+
+        // 10. 持久化助手回复消息与会话活跃时间
+        QaMessage assistantMsg = new QaMessage();
+        assistantMsg.setSessionId(session.getId());
+        assistantMsg.setTraceId(traceId);
+        assistantMsg.setRole("assistant");
+        assistantMsg.setContent(outputMask.getMaskedText());
+        assistantMsg.setMetaJson(toJsonSafe(response));
+        assistantMsg.setCreatedAt(LocalDateTime.now());
+        messageMapper.insert(assistantMsg);
+        response.setMessageId(assistantMsg.getId());
+
+        if ("新合规会话".equals(session.getTitle())) {
+            session.setTitle(abbreviateTitle(inputMask.getMaskedText()));
+        }
+        session.setUpdatedAt(LocalDateTime.now());
+        sessionMapper.updateById(session);
+
+        // 11. 写入全链路审计日志
         QaAuditLog audit = new QaAuditLog();
         audit.setTraceId(traceId);
         audit.setUserId(user.getUserId());
@@ -99,25 +267,76 @@ public class QaService {
         audit.setCreatedAt(LocalDateTime.now());
         auditLogMapper.insert(audit);
 
-        // 7. 组装返回
-        CitationDto.QaAskResponse response = new CitationDto.QaAskResponse();
-        response.setTraceId(traceId);
-        response.setAnswer(outputMask.getMaskedText());
-        response.setRefused(aiRes.refused());
-        response.setRefusalReason(aiRes.refusalReason());
-        response.setDesensitized(inputMask.isDesensitized());
-        response.setDesensitizeTypes(inputMask.getTypes());
-        response.setQuestionMasked(inputMask.getMaskedText());
-        response.setRetrievalStrategy(aiRes.retrievalStrategy());
-        response.setLlmProvider(aiRes.llmProvider());
-        response.setLatencyMs(latencyMs);
-        response.setCitations(aiRes.citations());
         return response;
+    }
+
+    private QaSession resolveOrCreateSession(UserPrincipal user, Long sessionId, String maskedQuestion) {
+        if (sessionId != null) {
+            QaSession existing = sessionMapper.selectById(sessionId);
+            if (existing != null && existing.getUserId().equals(user.getUserId())) {
+                return existing;
+            }
+        }
+        LocalDateTime now = LocalDateTime.now();
+        QaSession s = new QaSession();
+        s.setUserId(user.getUserId());
+        s.setTitle(abbreviateTitle(maskedQuestion));
+        s.setCreatedAt(now);
+        s.setUpdatedAt(now);
+        sessionMapper.insert(s);
+        return s;
+    }
+
+    private QaSession requireOwnedSession(UserPrincipal user, Long sessionId) {
+        QaSession s = sessionMapper.selectById(sessionId);
+        if (s == null || (!s.getUserId().equals(user.getUserId()) && !user.isAdmin())) {
+            throw new BizException(ErrorCode.NOT_FOUND, "会话不存在或无权访问");
+        }
+        return s;
+    }
+
+    private List<Map<String, String>> loadRecentHistory(Long sessionId) {
+        List<QaMessage> msgs = messageMapper.selectList(
+                new LambdaQueryWrapper<QaMessage>()
+                        .eq(QaMessage::getSessionId, sessionId)
+                        .orderByDesc(QaMessage::getId)
+                        .last("LIMIT 6")
+        );
+        List<Map<String, String>> history = new ArrayList<>();
+        for (int i = msgs.size() - 1; i >= 0; i--) {
+            QaMessage m = msgs.get(i);
+            history.add(Map.of("role", m.getRole(), "content", m.getContent()));
+        }
+        return history;
+    }
+
+    private String abbreviateTitle(String text) {
+        String clean = text.replaceAll("\\s+", " ").trim();
+        return clean.length() <= 22 ? clean : clean.substring(0, 22) + "…";
+    }
+
+    private String toJsonSafe(Object obj) {
+        try {
+            return objectMapper.writeValueAsString(obj);
+        } catch (Exception ex) {
+            return "{}";
+        }
+    }
+
+    private Object parseMetaSafe(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(json, Object.class);
+        } catch (Exception ex) {
+            return null;
+        }
     }
 
     private String toCitationsSummaryJson(List<CitationDto> citations) {
         try {
-            var slim = citations.stream().map(c -> java.util.Map.of(
+            var slim = citations.stream().map(c -> Map.of(
                     "docCode", c.getDocCode() != null ? c.getDocCode() : "",
                     "docTitle", c.getDocTitle() != null ? c.getDocTitle() : "",
                     "articleNo", c.getArticleNo() != null ? c.getArticleNo() : "",

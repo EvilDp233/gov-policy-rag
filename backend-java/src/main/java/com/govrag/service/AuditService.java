@@ -56,6 +56,8 @@ public class AuditService {
         long todayCount = all.stream().filter(l -> l.getCreatedAt() != null && !l.getCreatedAt().isBefore(todayStart)).count();
         long desensitizedCount = all.stream().filter(l -> Boolean.TRUE.equals(l.getDesensitized())).count();
         long refusedCount = all.stream().filter(l -> Boolean.TRUE.equals(l.getRefused())).count();
+        long feedbackUp = all.stream().filter(l -> "UP".equalsIgnoreCase(l.getFeedback())).count();
+        long feedbackDown = all.stream().filter(l -> "DOWN".equalsIgnoreCase(l.getFeedback())).count();
         double avgLatency = all.stream().mapToInt(l -> l.getLatencyMs() != null ? l.getLatencyMs() : 0).average().orElse(0.0);
 
         Map<String, Object> stats = new LinkedHashMap<>();
@@ -63,6 +65,8 @@ public class AuditService {
         stats.put("todayQueries", todayCount);
         stats.put("desensitizedCount", desensitizedCount);
         stats.put("refusedCount", refusedCount);
+        stats.put("feedbackUpCount", feedbackUp);
+        stats.put("feedbackDownCount", feedbackDown);
         stats.put("avgLatencyMs", Math.round(avgLatency));
         return stats;
     }
@@ -132,6 +136,8 @@ public class AuditService {
         m.put("refusalReason", l.getRefusalReason());
         m.put("llmProvider", l.getLlmProvider());
         m.put("latencyMs", l.getLatencyMs());
+        m.put("feedback", l.getFeedback());
+        m.put("feedbackNote", l.getFeedbackNote());
         m.put("createdAt", l.getCreatedAt());
         return m;
     }

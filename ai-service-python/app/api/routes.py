@@ -14,15 +14,25 @@ from app.schemas.models import (
     IndexUpsertResponse,
     RagQueryRequest,
     RagQueryResponse,
+    RuntimeConfigUpdate,
 )
 from app.services.chunker import split_policy_into_chunks
 from app.services.embedder import embedder
 from app.services.evaluator import offline_evaluator
+from app.services.llm_provider import test_llm_connectivity
 from app.services.parser import extract_text_from_input
 from app.services.rag_pipeline import rag_pipeline
 from app.storage.chunk_store import chunk_store
 
 router = APIRouter(prefix="/internal/v1", tags=["internal-ai"])
+
+
+def _masked_key(key: str) -> str:
+    if not key:
+        return ""
+    if len(key) <= 8:
+        return "****"
+    return f"{key[:4]}****{key[-4:]}"
 
 
 @router.get("/health")
@@ -33,9 +43,50 @@ def health() -> Dict:
         "version": settings.APP_VERSION,
         "storage_backend": settings.STORAGE_BACKEND,
         "llm_provider": settings.LLM_PROVIDER,
+        "llm_model": settings.LLM_MODEL if settings.LLM_PROVIDER == "openai_compat" else settings.OLLAMA_MODEL,
+        "has_api_key": bool(settings.LLM_API_KEY),
         "chunk_count": chunk_store.count_chunks(),
         "refusal_threshold": settings.REFUSAL_THRESHOLD,
     }
+
+
+@router.get("/config", dependencies=[Depends(verify_internal_token)])
+def get_runtime_config() -> Dict:
+    return {
+        "llm_provider": settings.LLM_PROVIDER,
+        "llm_base_url": settings.LLM_BASE_URL,
+        "llm_api_key_masked": _masked_key(settings.LLM_API_KEY),
+        "has_api_key": bool(settings.LLM_API_KEY),
+        "llm_model": settings.LLM_MODEL,
+        "ollama_base_url": settings.OLLAMA_BASE_URL,
+        "ollama_model": settings.OLLAMA_MODEL,
+        "refusal_threshold": settings.REFUSAL_THRESHOLD,
+        "storage_backend": settings.STORAGE_BACKEND,
+    }
+
+
+@router.put("/config", dependencies=[Depends(verify_internal_token)])
+def update_runtime_config(req: RuntimeConfigUpdate) -> Dict:
+    if req.llm_provider is not None:
+        settings.LLM_PROVIDER = req.llm_provider
+    if req.llm_base_url is not None and req.llm_base_url.strip():
+        settings.LLM_BASE_URL = req.llm_base_url.strip().rstrip("/")
+    if req.llm_api_key is not None and req.llm_api_key.strip() and "****" not in req.llm_api_key:
+        settings.LLM_API_KEY = req.llm_api_key.strip()
+    if req.llm_model is not None and req.llm_model.strip():
+        settings.LLM_MODEL = req.llm_model.strip()
+    if req.ollama_base_url is not None and req.ollama_base_url.strip():
+        settings.OLLAMA_BASE_URL = req.ollama_base_url.strip().rstrip("/")
+    if req.ollama_model is not None and req.ollama_model.strip():
+        settings.OLLAMA_MODEL = req.ollama_model.strip()
+    if req.refusal_threshold is not None:
+        settings.REFUSAL_THRESHOLD = float(req.refusal_threshold)
+    return get_runtime_config()
+
+
+@router.post("/config/test-llm", dependencies=[Depends(verify_internal_token)])
+def test_llm() -> Dict:
+    return test_llm_connectivity()
 
 
 @router.post("/index/upsert", response_model=IndexUpsertResponse, dependencies=[Depends(verify_internal_token)])

@@ -1,6 +1,7 @@
 package com.govrag.dto;
 
 import java.util.List;
+import java.util.Map;
 
 public class CitationDto {
     private String chunkId;
@@ -36,7 +37,11 @@ public class CitationDto {
     public void setScore(Double score) { this.score = score; }
 
     public static class QaAskResponse {
+        private Long sessionId;
+        private Long messageId;
         private String traceId;
+        private String intent;
+        private String rewrittenQuery;
         private String answer;
         private boolean refused;
         private String refusalReason;
@@ -46,10 +51,21 @@ public class CitationDto {
         private String retrievalStrategy;
         private String llmProvider;
         private int latencyMs;
+        private int authorizedPoolSize;
+        private double maxConfidence;
         private List<CitationDto> citations;
+        private List<Map<String, Object>> pipelineSteps;
 
+        public Long getSessionId() { return sessionId; }
+        public void setSessionId(Long sessionId) { this.sessionId = sessionId; }
+        public Long getMessageId() { return messageId; }
+        public void setMessageId(Long messageId) { this.messageId = messageId; }
         public String getTraceId() { return traceId; }
         public void setTraceId(String traceId) { this.traceId = traceId; }
+        public String getIntent() { return intent; }
+        public void setIntent(String intent) { this.intent = intent; }
+        public String getRewrittenQuery() { return rewrittenQuery; }
+        public void setRewrittenQuery(String rewrittenQuery) { this.rewrittenQuery = rewrittenQuery; }
         public String getAnswer() { return answer; }
         public void setAnswer(String answer) { this.answer = answer; }
         public boolean isRefused() { return refused; }
@@ -68,7 +84,13 @@ public class CitationDto {
         public void setLlmProvider(String llmProvider) { this.llmProvider = llmProvider; }
         public int getLatencyMs() { return latencyMs; }
         public void setLatencyMs(int latencyMs) { this.latencyMs = latencyMs; }
+        public int getAuthorizedPoolSize() { return authorizedPoolSize; }
+        public void setAuthorizedPoolSize(int authorizedPoolSize) { this.authorizedPoolSize = authorizedPoolSize; }
+        public double getMaxConfidence() { return maxConfidence; }
+        public void setMaxConfidence(double maxConfidence) { this.maxConfidence = maxConfidence; }
         public List<CitationDto> getCitations() { return citations; }
         public void setCitations(List<CitationDto> citations) { this.citations = citations; }
+        public List<Map<String, Object>> getPipelineSteps() { return pipelineSteps; }
+        public void setPipelineSteps(List<Map<String, Object>> pipelineSteps) { this.pipelineSteps = pipelineSteps; }
     }
 }

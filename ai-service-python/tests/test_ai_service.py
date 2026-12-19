@@ -131,3 +131,40 @@ def test_internal_token_guard_rejects_unauthorized_caller():
     r2 = client.get("/internal/v1/health")
     assert r2.status_code == 200
     assert r2.json()["status"] == "UP"
+
+
+def test_intent_router_handles_greeting_without_false_refusal_or_leak(seeded_store: SqliteChunkStore):
+    pipeline = RagPipeline(store=seeded_store)
+    resp = pipeline.query(
+        RagQueryRequest(
+            question="你好",
+            auth_context=AuthContext(user_id=1, role="EMPLOYEE", department="RD", clearance_level=1),
+            strategy="hybrid_rerank",
+            force_extractive=True,
+        )
+    )
+    assert resp.intent == "greeting"
+    assert resp.refused is False
+    assert "员工差旅费" in resp.answer
+    assert "核心资金审批" not in resp.answer
+    assert len(resp.pipeline_steps) >= 2
+
+
+def test_multiturn_followup_rewriting(seeded_store: SqliteChunkStore):
+    from app.schemas.models import HistoryTurn
+
+    pipeline = RagPipeline(store=seeded_store)
+    resp = pipeline.query(
+        RagQueryRequest(
+            question="那部门经理呢？",
+            auth_context=AuthContext(user_id=1, role="EMPLOYEE", department="RD", clearance_level=1),
+            strategy="hybrid_rerank",
+            force_extractive=True,
+            history=[HistoryTurn(role="user", content="普通员工出差去深圳住宿费限额每天最高多少钱？")],
+        )
+    )
+    assert resp.refused is False
+    assert resp.rewritten_query is not None
+    assert resp.citations[0].doc_code == "GOV-ADM-2026-01"
+    assert resp.citations[0].article_no == "第六条"
+

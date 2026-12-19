@@ -43,8 +43,9 @@
         </template>
       </el-table-column>
       <el-table-column prop="effectiveDate" label="生效日期" width="115" />
-      <el-table-column label="操作" width="220" fixed="right">
+      <el-table-column label="操作" width="270" fixed="right">
         <template #default="{ row }">
+          <el-button link type="primary" size="small" @click="openFullReader(row)">全文阅读</el-button>
           <el-button link type="primary" size="small" @click="openChunks(row)">切片预览</el-button>
           <el-button
             v-if="auth.canUpload"
@@ -106,6 +107,13 @@
       </template>
     </el-dialog>
 
+    <!-- 制度全文阅读抽屉 -->
+    <el-drawer v-model="fullReaderVisible" :title="`制度全文 · ${fullReaderDoc?.title || ''}`" size="50%">
+      <div v-if="fullReaderDoc" style="white-space: pre-wrap; line-height: 1.85; font-size: 14px; color: #1e293b">
+        {{ fullReaderDoc.contentText }}
+      </div>
+    </el-drawer>
+
     <!-- 切片预览抽屉 -->
     <el-drawer v-model="chunkDrawerVisible" :title="`条款切片预览 · ${currentDocTitle}`" size="48%">
       <div v-if="chunksLoading" style="padding: 20px">加载中...</div>
@@ -152,6 +160,13 @@ const chunkDrawerVisible = ref(false)
 const chunksLoading = ref(false)
 const currentDocTitle = ref('')
 const chunks = ref<any[]>([])
+const fullReaderVisible = ref(false)
+const fullReaderDoc = ref<any>(null)
+
+async function openFullReader(row: any) {
+  fullReaderVisible.value = true
+  fullReaderDoc.value = await docApi.detail(row.id)
+}
 
 async function loadDocs() {
   loading.value = true

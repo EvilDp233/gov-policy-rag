@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import List, Tuple
+from typing import Dict, List, Tuple
 
 import httpx
 
@@ -14,7 +14,7 @@ SYSTEM_PROMPT = (
     "请严格遵守以下合规红线：\n"
     "1. 只能依据下面提供的【已授权制度原文片段】作答，绝对禁止编造、推测或补充原文未提及的金额、比例、期限或审批流程。\n"
     "2. 回答开头或关键结论处必须明确标明引用来源，格式为《制度名称》第X条。\n"
-    "3. 回答要条理清晰、精炼严谨，重点数字和红线要求可加粗突出。\n"
+    "3. 使用结构化 Markdown 输出（核心结论 + 分点依据 + 合规提醒），重点数字和红线要求加粗突出。\n"
     "4. 如果提供的原文片段不足以回答该问题，请直接明确说明“当前权限范围内的有效制度中未检索到明确依据”。"
 )
 
@@ -27,7 +27,7 @@ def _build_user_prompt(question: str, citations: List[CitationItem]) -> str:
             f"原文：{c.snippet}"
         )
     context_text = "\n\n".join(ctx_blocks)
-    return f"【已授权制度原文片段】\n{context_text}\n\n【用户提问】\n{question}\n\n请基于以上原文给出严谨合规解答："
+    return f"【已授权制度原文片段】\n{context_text}\n\n【用户提问】\n{question}\n\n请基于以上原文给出结构化、严谨合规解答："
 
 
 class BaseLLMProvider(ABC):
@@ -39,7 +39,7 @@ class BaseLLMProvider(ABC):
 
 
 class LocalExtractiveProvider(BaseLLMProvider):
-    """零依赖确定性原文溯源合成器（无外部 API Key / 离线演示 / 评测基线使用）。"""
+    """零依赖确定性结构化原文溯源合成器（无外部 API Key / 离线演示 / 评测基线使用）。"""
 
     name = "local_extractive"
 
@@ -48,23 +48,33 @@ class LocalExtractiveProvider(BaseLLMProvider):
             return "未在您当前权限范围内的有效制度中检索到相关依据，请确认问题范围或联系对应业务部门核实。"
 
         primary = citations[0]
+        sec_label = "机密" if primary.security_level == 3 else ("内部" if primary.security_level == 2 else "公开")
+
         lines = [
-            f"根据 **《{primary.doc_title}》{primary.article_no}**（{primary.chapter}）相关规定：",
+            f"### 核心合规依据",
+            f"根据 **《{primary.doc_title}》{primary.article_no}**（`{primary.doc_code}` · {primary.chapter} · {sec_label}级）：",
             "",
             f"> {primary.snippet}",
         ]
-        # 若第二条引用也具有较高相关性，作为补充依据列出
-        if len(citations) > 1 and citations[1].score >= max(0.30, primary.score * 0.72):
-            sec = citations[1]
-            lines.extend(
-                [
-                    "",
-                    f"补充参考 **《{sec.doc_title}》{sec.article_no}**（{sec.chapter}）：",
-                    f"> {sec.snippet}",
-                ]
-            )
-        lines.append("")
-        lines.append("（注：当前由本地离线原文溯源模式生成，所有结论均严格锚定已授权制度条款；配置 `.env` 中的云端 API Key 或本地 Ollama 后可启用大模型语义归纳。）")
+
+        # 若有高相关的补充条款，列出关联条款摘要
+        supplements = [
+            c for c in citations[1:3]
+            if c.score >= max(0.38, primary.score * 0.70)
+        ]
+        if supplements:
+            lines.append("")
+            lines.append("### 关联补充条款")
+            for s in supplements:
+                lines.append(f"- **《{s.doc_title}》{s.article_no}**（{s.chapter}，置信度 `{s.score * 100:.0f}%`）：{s.snippet[:130]}{'…' if len(s.snippet) > 130 else ''}")
+
+        lines.extend(
+            [
+                "",
+                "---",
+                "*提示：以上内容严格锚定已授权制度原文生成（防幻觉模式），可点击右侧溯源卡片打开完整制度全文并高亮定位该条。*",
+            ]
+        )
         return "\n".join(lines)
 
 
@@ -74,7 +84,7 @@ class OpenAICompatProvider(BaseLLMProvider):
     name = "openai_compat"
 
     def generate(self, question: str, citations: List[CitationItem]) -> str:
-        url = f"{settings.LLM_BASE_URL}/chat/completions"
+        url = f"{settings.LLM_BASE_URL.rstrip('/')}/chat/completions"
         headers = {
             "Authorization": f"Bearer {settings.LLM_API_KEY}",
             "Content-Type": "application/json",
@@ -100,7 +110,7 @@ class OllamaProvider(BaseLLMProvider):
     name = "ollama"
 
     def generate(self, question: str, citations: List[CitationItem]) -> str:
-        url = f"{settings.OLLAMA_BASE_URL}/api/chat"
+        url = f"{settings.OLLAMA_BASE_URL.rstrip('/')}/api/chat"
         payload = {
             "model": settings.OLLAMA_MODEL,
             "stream": False,
@@ -130,7 +140,6 @@ def generate_grounded_answer(
     """
     通过统一适配器生成带原文溯源的回答；
     若未配置外部 Key 或远端不可用，优雅降级至 LocalExtractiveProvider。
-    返回: (answer_text, actual_provider_name)
     """
     if force_extractive or settings.LLM_PROVIDER == "local_extractive":
         return _local_provider.generate(question, citations), "local_extractive"
@@ -150,3 +159,35 @@ def generate_grounded_answer(
             return _local_provider.generate(question, citations), "local_extractive(fallback)"
 
     return _local_provider.generate(question, citations), "local_extractive"
+
+
+def test_llm_connectivity() -> Dict:
+    """供配置中心一键检测当前模型通道连通性。"""
+    if settings.LLM_PROVIDER == "local_extractive":
+        return {"ok": True, "provider": "local_extractive", "message": "本地离线原文溯源引擎就绪（零外部依赖）"}
+    if settings.LLM_PROVIDER == "openai_compat":
+        if not settings.LLM_API_KEY:
+            return {"ok": False, "provider": "openai_compat", "message": "尚未填写 LLM API Key（当前问答会自动优雅降级为离线溯源模式）"}
+        try:
+            url = f"{settings.LLM_BASE_URL.rstrip('/')}/chat/completions"
+            headers = {"Authorization": f"Bearer {settings.LLM_API_KEY}", "Content-Type": "application/json"}
+            payload = {
+                "model": settings.LLM_MODEL,
+                "max_tokens": 16,
+                "messages": [{"role": "user", "content": "回复OK"}],
+            }
+            with httpx.Client(timeout=12.0) as client:
+                r = client.post(url, headers=headers, json=payload)
+                r.raise_for_status()
+            return {"ok": True, "provider": f"openai_compat:{settings.LLM_MODEL}", "message": f"云端模型 {settings.LLM_MODEL} 连通正常"}
+        except Exception as exc:
+            return {"ok": False, "provider": f"openai_compat:{settings.LLM_MODEL}", "message": f"云端接口连通失败：{exc}"}
+    if settings.LLM_PROVIDER == "ollama":
+        try:
+            with httpx.Client(timeout=6.0) as client:
+                r = client.get(f"{settings.OLLAMA_BASE_URL.rstrip('/')}/api/tags")
+                r.raise_for_status()
+            return {"ok": True, "provider": f"ollama:{settings.OLLAMA_MODEL}", "message": f"本地 Ollama 服务 ({settings.OLLAMA_BASE_URL}) 连通正常"}
+        except Exception as exc:
+            return {"ok": False, "provider": f"ollama:{settings.OLLAMA_MODEL}", "message": f"无法连接本地 Ollama：{exc}"}
+    return {"ok": False, "provider": settings.LLM_PROVIDER, "message": "未知模型通道"}

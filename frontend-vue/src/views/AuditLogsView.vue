@@ -67,6 +67,16 @@
             </el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="用户反馈" width="120">
+          <template #default="{ row }">
+            <el-tooltip v-if="row.feedback" :content="row.feedbackNote || '无备注'" placement="top">
+              <el-tag :type="row.feedback === 'UP' ? 'success' : 'danger'" size="small">
+                {{ row.feedback === 'UP' ? '👍 准确' : '👎 纠错' }}
+              </el-tag>
+            </el-tooltip>
+            <span v-else style="color: #94a3b8">-</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="retrievalStrategy" label="策略" width="115" />
         <el-table-column prop="latencyMs" label="耗时(ms)" width="85" align="right" />
         <el-table-column prop="createdAt" label="时间" width="165" />
