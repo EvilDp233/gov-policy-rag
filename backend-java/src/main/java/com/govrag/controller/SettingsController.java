@@ -39,6 +39,7 @@ public class SettingsController {
         if (body.get("ollamaBaseUrl") != null) payload.put("ollama_base_url", body.get("ollamaBaseUrl"));
         if (body.get("ollamaModel") != null) payload.put("ollama_model", body.get("ollamaModel"));
         if (body.get("refusalThreshold") != null) payload.put("refusal_threshold", body.get("refusalThreshold"));
+        if (body.get("defaultThinkingLevel") != null) payload.put("default_thinking_level", body.get("defaultThinkingLevel"));
         return ApiResponse.ok(aiServiceClient.updateRuntimeConfig(payload));
     }
 

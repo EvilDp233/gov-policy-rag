@@ -25,18 +25,27 @@
     <div class="gov-card chat-panel">
       <div class="chat-toolbar">
         <div class="toolbar-left">
-          <span class="toolbar-label">检索策略：</span>
+          <span class="toolbar-label">检索：</span>
           <el-radio-group v-model="strategy" size="small">
-            <el-radio-button value="hybrid_rerank">混合检索 + 重排</el-radio-button>
-            <el-radio-button value="bm25_only">纯 BM25</el-radio-button>
+            <el-radio-button value="hybrid_rerank">混合+重排</el-radio-button>
+            <el-radio-button value="bm25_only">BM25</el-radio-button>
             <el-radio-button value="vector_only">纯向量</el-radio-button>
           </el-radio-group>
         </div>
         <div class="toolbar-left">
-          <span class="toolbar-label">对话模式：</span>
+          <span class="toolbar-label">思考额度：</span>
+          <el-radio-group v-model="thinkingLevel" size="small">
+            <el-radio-button value="off" title="关闭思考，max_tokens=900，极速省流 (1x)">关闭</el-radio-button>
+            <el-radio-button value="low" title="低思考推理，max_tokens=1400，轻量消耗 (~1.5x)">低</el-radio-button>
+            <el-radio-button value="medium" title="中思考均衡推理，max_tokens=2600，推荐 (~2.5x)">中</el-radio-button>
+            <el-radio-button value="high" title="高思考多条款深度交叉核验，max_tokens=4096，高消耗 (~4x)">高</el-radio-button>
+          </el-radio-group>
+        </div>
+        <div class="toolbar-left">
+          <span class="toolbar-label">模式：</span>
           <el-radio-group v-model="qaMode" size="small">
-            <el-radio-button value="strict">严格合规（防幻觉）</el-radio-button>
-            <el-radio-button value="general">制度优先 + 通用协作</el-radio-button>
+            <el-radio-button value="strict">严格合规</el-radio-button>
+            <el-radio-button value="general">制度+通用</el-radio-button>
           </el-radio-group>
         </div>
       </div>
@@ -85,6 +94,9 @@
                 <el-tag v-else-if="msg.meta.citations?.length" type="success" size="small" effect="plain">
                   溯源 {{ msg.meta.citations.length }} 条 · 置信度 {{ ((msg.meta.maxConfidence || 0) * 100).toFixed(0) }}%
                 </el-tag>
+                <el-tag v-if="msg.meta.usage && msg.meta.usage.totalTokens > 0" size="small" type="info" effect="plain">
+                  思考:{{ thinkLabel(msg.meta.thinkingLevel) }} · {{ msg.meta.usage.totalTokens }} tok<span v-if="msg.meta.usage.reasoningTokens > 0">(思{{ msg.meta.usage.reasoningTokens }})</span> · ≈¥{{ Number(msg.meta.usage.estimatedCostCny || 0).toFixed(4) }}
+                </el-tag>
                 <span class="meta-text">{{ msg.meta.latencyMs }}ms · {{ msg.meta.llmProvider }} · {{ msg.meta.traceId }}</span>
               </span>
             </div>
@@ -111,6 +123,13 @@
             <div v-if="msg.meta?.desensitized" class="mask-alert">
               PII 脱敏网关拦截：敏感明文已掩码后再送检 → <code>{{ msg.meta.questionMasked }}</code>
             </div>
+
+            <details v-if="msg.meta?.reasoningContent" class="reasoning-box">
+              <summary class="reasoning-summary">
+                深度思考推理过程（档位：{{ thinkLabel(msg.meta.thinkingLevel) }} · 思考消耗 {{ msg.meta.usage?.reasoningTokens ?? 0 }} tokens，点击展开/收起）
+              </summary>
+              <div class="reasoning-text">{{ msg.meta.reasoningContent }}</div>
+            </details>
 
             <div class="msg-text" v-html="msg.role === 'assistant' ? renderMarkdown(msg.content) : escapeUser(msg.content)"></div>
 
@@ -259,6 +278,7 @@ const sessions = ref<any[]>([])
 const currentSessionId = ref<number | null>(null)
 const strategy = ref<'hybrid_rerank' | 'bm25_only' | 'vector_only'>('hybrid_rerank')
 const qaMode = ref<'strict' | 'general'>('strict')
+const thinkingLevel = ref<'off' | 'low' | 'medium' | 'high'>('medium')
 const question = ref('')
 const sending = ref(false)
 const messages = ref<ChatMessage[]>([])
@@ -308,6 +328,10 @@ function escapeUser(t: string) {
 
 function secLabel(level: number) {
   return level === 3 ? '机密' : level === 2 ? '内部' : '公开'
+}
+
+function thinkLabel(lv?: string) {
+  return lv === 'off' ? '关闭' : lv === 'low' ? '低' : lv === 'high' ? '高' : '中'
 }
 
 function shortTitle(title: string) {
@@ -376,7 +400,7 @@ async function handleSend() {
 
   sending.value = true
   try {
-    const res = await qaApi.ask(q, strategy.value, 5, currentSessionId.value, qaMode.value)
+    const res = await qaApi.ask(q, strategy.value, 5, currentSessionId.value, qaMode.value, thinkingLevel.value)
     currentSessionId.value = res.sessionId
     messages.value.push({
       id: res.messageId,
@@ -525,6 +549,8 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .toolbar-left {
   display: flex;
@@ -683,6 +709,29 @@ onMounted(async () => {
   padding: 6px 10px;
   font-size: 12px;
   margin-bottom: 8px;
+}
+.reasoning-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+.reasoning-summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  user-select: none;
+}
+.reasoning-text {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #64748b;
+  white-space: pre-wrap;
 }
 .msg-citations-bar {
   margin-top: 10px;

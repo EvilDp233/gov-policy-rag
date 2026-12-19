@@ -78,6 +78,11 @@
           </template>
         </el-table-column>
         <el-table-column prop="retrievalStrategy" label="策略" width="115" />
+        <el-table-column label="思考 / Token" width="125" align="right">
+          <template #default="{ row }">
+            <span>{{ row.thinkingLevel || '-' }} / {{ row.totalTokens || 0 }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="latencyMs" label="耗时(ms)" width="85" align="right" />
         <el-table-column prop="createdAt" label="时间" width="165" />
       </el-table>

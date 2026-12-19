@@ -16,6 +16,8 @@ public class QaAskRequest {
 
     private String qaMode = "strict";
 
+    private String thinkingLevel;
+
     @Min(1)
     @Max(10)
     private Integer topK = 5;
@@ -28,6 +30,8 @@ public class QaAskRequest {
     public void setStrategy(String strategy) { this.strategy = strategy; }
     public String getQaMode() { return qaMode; }
     public void setQaMode(String qaMode) { this.qaMode = qaMode; }
+    public String getThinkingLevel() { return thinkingLevel; }
+    public void setThinkingLevel(String thinkingLevel) { this.thinkingLevel = thinkingLevel; }
     public Integer getTopK() { return topK; }
     public void setTopK(Integer topK) { this.topK = topK; }
 }

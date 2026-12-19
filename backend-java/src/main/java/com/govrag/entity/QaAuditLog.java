@@ -27,6 +27,8 @@ public class QaAuditLog {
     private Integer latencyMs;
     private String feedback;
     private String feedbackNote;
+    private String thinkingLevel;
+    private Integer totalTokens;
     private LocalDateTime createdAt;
 
     public Long getId() { return id; }
@@ -65,6 +67,10 @@ public class QaAuditLog {
     public void setFeedback(String feedback) { this.feedback = feedback; }
     public String getFeedbackNote() { return feedbackNote; }
     public void setFeedbackNote(String feedbackNote) { this.feedbackNote = feedbackNote; }
+    public String getThinkingLevel() { return thinkingLevel; }
+    public void setThinkingLevel(String thinkingLevel) { this.thinkingLevel = thinkingLevel; }
+    public Integer getTotalTokens() { return totalTokens; }
+    public void setTotalTokens(Integer totalTokens) { this.totalTokens = totalTokens; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

@@ -58,6 +58,7 @@ public class AuditService {
         long refusedCount = all.stream().filter(l -> Boolean.TRUE.equals(l.getRefused())).count();
         long feedbackUp = all.stream().filter(l -> "UP".equalsIgnoreCase(l.getFeedback())).count();
         long feedbackDown = all.stream().filter(l -> "DOWN".equalsIgnoreCase(l.getFeedback())).count();
+        long totalTokens = all.stream().mapToLong(l -> l.getTotalTokens() != null ? l.getTotalTokens() : 0L).sum();
         double avgLatency = all.stream().mapToInt(l -> l.getLatencyMs() != null ? l.getLatencyMs() : 0).average().orElse(0.0);
 
         Map<String, Object> stats = new LinkedHashMap<>();
@@ -67,6 +68,7 @@ public class AuditService {
         stats.put("refusedCount", refusedCount);
         stats.put("feedbackUpCount", feedbackUp);
         stats.put("feedbackDownCount", feedbackDown);
+        stats.put("totalTokens", totalTokens);
         stats.put("avgLatencyMs", Math.round(avgLatency));
         return stats;
     }
@@ -138,6 +140,8 @@ public class AuditService {
         m.put("latencyMs", l.getLatencyMs());
         m.put("feedback", l.getFeedback());
         m.put("feedbackNote", l.getFeedbackNote());
+        m.put("thinkingLevel", l.getThinkingLevel());
+        m.put("totalTokens", l.getTotalTokens() != null ? l.getTotalTokens() : 0);
         m.put("createdAt", l.getCreatedAt());
         return m;
     }

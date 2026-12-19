@@ -53,6 +53,8 @@ CREATE TABLE IF NOT EXISTS qa_audit_log (
     latency_ms          INT          NOT NULL,
     feedback            VARCHAR(16),
     feedback_note       VARCHAR(500),
+    thinking_level      VARCHAR(16),
+    total_tokens        INT          NOT NULL DEFAULT 0,
     created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

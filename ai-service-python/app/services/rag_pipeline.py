@@ -11,7 +11,12 @@ from app.services.intent_router import (
     classify_intent,
     rewrite_with_history,
 )
-from app.services.llm_provider import call_raw_llm_chat, generate_grounded_answer
+from app.services.llm_provider import (
+    call_raw_llm_chat,
+    generate_grounded_answer,
+    get_thinking_profile,
+    normalize_thinking_level,
+)
 from app.services.retriever import HybridRetriever
 from app.storage.chunk_store import SqliteChunkStore, chunk_store as default_store
 
@@ -39,18 +44,15 @@ class RagPipeline:
         self.store = store
         self.retriever = HybridRetriever(store=store)
 
-    def _active_model_status_text(self) -> str:
+    def _active_model_status_text(self, thinking_level: str) -> str:
+        profile = get_thinking_profile(thinking_level)
         if settings.LLM_PROVIDER == "openai_compat" and settings.LLM_API_KEY:
-            return f"已接入云端大模型通道（`openai_compat:{settings.LLM_MODEL}`，API Key 已生效）"
+            return f"已接入云端大模型通道（`openai_compat:{settings.LLM_MODEL}`，思考档位：{profile['label']}）"
         if settings.LLM_PROVIDER == "ollama":
             return f"已配置本地私有化 Ollama 通道（`ollama:{settings.OLLAMA_MODEL}`）"
         return "当前运行在离线原文溯源模式（未配置外部 API Key）"
 
     def _touches_restricted_policy(self, query: str, auth: AuthContext) -> bool:
-        """
-        在「制度优先 + 通用协作」模式下，仍需防范低权限员工借通用对话套取高密级制度：
-        用管理员视角静默探测是否高置信命中当前用户无权访问的文档；若命中则强制拦截且绝不泄露任何原文。
-        """
         if auth.role.upper() == "ADMIN" and auth.clearance_level >= 3:
             return False
         admin_ctx = AuthContext(user_id=0, role="ADMIN", department="ALL", clearance_level=3)
@@ -68,16 +70,19 @@ class RagPipeline:
     def query(self, req: RagQueryRequest) -> RagQueryResponse:
         start = time.perf_counter()
         trace_id = req.trace_id or f"tr-{uuid.uuid4().hex[:16]}"
+        thinking_level = normalize_thinking_level(req.thinking_level)
+        thinking_profile = get_thinking_profile(thinking_level)
+        effective_top_k = max(req.top_k, int(thinking_profile["top_k"])) if thinking_level == "high" else req.top_k
         steps: List[PipelineStep] = []
 
-        # Step 1: 意图路由（区分寒暄/系统状态引导 vs 正式合规检索）
+        # Step 1: 意图路由
         t0 = time.perf_counter()
         intent = classify_intent(req.question)
         steps.append(
             PipelineStep(
                 step="意图路由",
                 status="ok",
-                detail="寒暄/能力与状态咨询" if intent != "policy_qa" else f"合规问答 ({'严格模式' if req.qa_mode == 'strict' else '协作模式'})",
+                detail="寒暄/能力与状态咨询" if intent != "policy_qa" else f"合规问答 · {thinking_profile['label']}",
                 duration_ms=int((time.perf_counter() - t0) * 1000),
             )
         )
@@ -103,11 +108,13 @@ class RagPipeline:
             )
 
             answer = None
+            reasoning = None
+            usage = None
             provider_used = "intent_router"
             if not req.force_extractive:
                 sys_prompt = (
                     "你是政企制度合规智能问答助手 GovPolicyRAG。"
-                    f"当前模型状态：{self._active_model_status_text()}。"
+                    f"当前模型状态：{self._active_model_status_text(thinking_level)}。"
                     f"当前登录用户角色：{req.auth_context.role}，部门：{req.auth_context.department}，密级：{req.auth_context.clearance_level}。"
                     f"该用户当前有权查阅的制度清单：{', '.join(seen_docs.values()) if seen_docs else '暂无'}。"
                     "请用专业、友好、简洁的 Markdown 回答用户的寒暄、功能咨询或当前模型状态询问，"
@@ -115,22 +122,27 @@ class RagPipeline:
                 )
                 hist_dicts = [{"role": h.role, "content": h.content} for h in req.history]
                 t_llm = time.perf_counter()
-                llm_text, used = call_raw_llm_chat(sys_prompt, req.question, hist_dicts)
-                if llm_text:
-                    answer = llm_text
-                    provider_used = used
+                # 寒暄/状态咨询默认低开销直出（仅当用户显式开启高思考时才用高档）
+                chat_lv = thinking_level if thinking_level in ("off", "low") else "off"
+                llm_res = call_raw_llm_chat(sys_prompt, req.question, hist_dicts, thinking_level=chat_lv)
+                if llm_res.answer:
+                    answer = llm_res.answer
+                    reasoning = llm_res.reasoning_content
+                    usage = llm_res.usage
+                    provider_used = llm_res.provider_used
+                    tok_desc = f" · {usage.total_tokens} tok" if usage else ""
                     steps.append(
                         PipelineStep(
                             step="大模型自然交互",
                             status="ok",
-                            detail=f"通道 {provider_used} 实时生成",
+                            detail=f"通道 {provider_used}{tok_desc}",
                             duration_ms=int((time.perf_counter() - t_llm) * 1000),
                         )
                     )
 
             if not answer:
                 answer = build_conversational_reply(intent, req.auth_context, authorized_docs)
-                answer += f"\n\n> 当前模型状态：{self._active_model_status_text()}"
+                answer += f"\n\n> 当前模型状态：{self._active_model_status_text(thinking_level)}"
 
             latency = int((time.perf_counter() - start) * 1000)
             return RagQueryResponse(
@@ -138,6 +150,8 @@ class RagPipeline:
                 intent=intent,
                 rewritten_query=None,
                 answer=answer,
+                reasoning_content=reasoning,
+                thinking_level=thinking_level,
                 refused=False,
                 refusal_reason=None,
                 retrieval_strategy=req.strategy,
@@ -145,6 +159,7 @@ class RagPipeline:
                 latency_ms=latency,
                 authorized_pool_size=len(authorized_docs),
                 max_confidence=1.0,
+                usage=usage,
                 citations=[],
                 pipeline_steps=steps,
             )
@@ -167,7 +182,7 @@ class RagPipeline:
             question=effective_query,
             auth=req.auth_context,
             strategy=req.strategy,
-            top_k=req.top_k,
+            top_k=effective_top_k,
         )
         ret_ms = int((time.perf_counter() - t_ret) * 1000)
 
@@ -186,6 +201,7 @@ class RagPipeline:
                 intent="policy_qa",
                 rewritten_query=rewritten_query,
                 answer=REFUSAL_MSG_NO_AUTH,
+                thinking_level=thinking_level,
                 refused=True,
                 refusal_reason="NO_AUTHORIZED_CHUNKS",
                 retrieval_strategy=req.strategy,
@@ -206,7 +222,7 @@ class RagPipeline:
             )
         )
 
-        # Step 4: 低置信度门控（严格模式直接拒答；协作模式先校验是否触碰受限高密级制度再放行通用大模型）
+        # Step 4: 低置信度门控
         if max_conf < settings.REFUSAL_THRESHOLD:
             if req.qa_mode == "general" and not req.force_extractive:
                 if self._touches_restricted_policy(effective_query, req.auth_context):
@@ -224,6 +240,7 @@ class RagPipeline:
                         intent="policy_qa",
                         rewritten_query=rewritten_query,
                         answer=REFUSAL_MSG_RBAC_BLOCK,
+                        thinking_level=thinking_level,
                         refused=True,
                         refusal_reason="RBAC_RESTRICTED_COLLISION",
                         retrieval_strategy=req.strategy,
@@ -242,13 +259,14 @@ class RagPipeline:
                     "然后专业、清晰地回答用户问题，严禁编造本公司内部制度条文。"
                 )
                 hist_dicts = [{"role": h.role, "content": h.content} for h in req.history]
-                llm_text, used = call_raw_llm_chat(gen_sys, req.question, hist_dicts)
-                if llm_text:
+                llm_res = call_raw_llm_chat(gen_sys, req.question, hist_dicts, thinking_level=thinking_level)
+                if llm_res.answer:
+                    tok_desc = f" · {llm_res.usage.total_tokens} tok" if llm_res.usage else ""
                     steps.append(
                         PipelineStep(
                             step="通用协作生成",
                             status="warn",
-                            detail=f"非制度库内容，已由 {used} 生成通用参考",
+                            detail=f"{llm_res.provider_used} ({thinking_level}){tok_desc}",
                             duration_ms=int((time.perf_counter() - t_gen) * 1000),
                         )
                     )
@@ -257,14 +275,17 @@ class RagPipeline:
                         trace_id=trace_id,
                         intent="general_chat",
                         rewritten_query=rewritten_query,
-                        answer=llm_text,
+                        answer=llm_res.answer,
+                        reasoning_content=llm_res.reasoning_content,
+                        thinking_level=thinking_level,
                         refused=False,
                         refusal_reason=None,
                         retrieval_strategy=req.strategy,
-                        llm_provider=used,
+                        llm_provider=llm_res.provider_used,
                         latency_ms=latency,
                         authorized_pool_size=pool_size,
                         max_confidence=round(max_conf, 4),
+                        usage=llm_res.usage,
                         citations=[],
                         pipeline_steps=steps,
                     )
@@ -283,6 +304,7 @@ class RagPipeline:
                 intent="policy_qa",
                 rewritten_query=rewritten_query,
                 answer=REFUSAL_MSG_LOW_CONF,
+                thinking_level=thinking_level,
                 refused=True,
                 refusal_reason=f"LOW_CONFIDENCE({max_conf:.2f}<{settings.REFUSAL_THRESHOLD:.2f})",
                 retrieval_strategy=req.strategy,
@@ -294,24 +316,30 @@ class RagPipeline:
                 pipeline_steps=steps,
             )
 
-        # Step 5: 过滤低噪引用并调用大模型/溯源引擎生成带原文引用的回答
+        # Step 5: 过滤低噪引用并调用大模型按思考档位生成
         filtered_citations = [
             c for c in citations
             if c.score >= max(settings.REFUSAL_THRESHOLD * 0.85, max_conf * 0.45)
         ] or [citations[0]]
 
         t_gen = time.perf_counter()
-        answer, provider_used = generate_grounded_answer(
+        llm_res = generate_grounded_answer(
             question=effective_query,
             citations=filtered_citations,
             force_extractive=req.force_extractive,
+            thinking_level=thinking_level,
         )
         gen_ms = int((time.perf_counter() - t_gen) * 1000)
+        tok_desc = (
+            f" · {llm_res.usage.total_tokens} tok (思考 {llm_res.usage.reasoning_tokens})"
+            if llm_res.usage and llm_res.usage.total_tokens > 0
+            else ""
+        )
         steps.append(
             PipelineStep(
                 step="原文溯源生成",
                 status="ok",
-                detail=f"通道 {provider_used} · 绑定 {len(filtered_citations)} 条原文引用",
+                detail=f"{llm_res.provider_used} · {thinking_profile['label']}{tok_desc}",
                 duration_ms=gen_ms,
             )
         )
@@ -321,14 +349,17 @@ class RagPipeline:
             trace_id=trace_id,
             intent="policy_qa",
             rewritten_query=rewritten_query,
-            answer=answer,
+            answer=llm_res.answer or "",
+            reasoning_content=llm_res.reasoning_content,
+            thinking_level=thinking_level,
             refused=False,
             refusal_reason=None,
             retrieval_strategy=req.strategy,
-            llm_provider=provider_used,
+            llm_provider=llm_res.provider_used,
             latency_ms=latency,
             authorized_pool_size=pool_size,
             max_confidence=round(max_conf, 4),
+            usage=llm_res.usage,
             citations=filtered_citations,
             pipeline_steps=steps,
         )

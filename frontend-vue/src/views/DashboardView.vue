@@ -35,7 +35,7 @@
           <el-tag size="small" type="info" effect="plain">审计留痕</el-tag>
         </div>
         <div class="kpi-val">{{ kpis.totalQueries }} <span class="kpi-unit">次</span></div>
-        <div class="kpi-foot">平均端到端耗时：{{ kpis.avgLatencyMs }} ms</div>
+        <div class="kpi-foot">平均耗时：{{ kpis.avgLatencyMs }} ms · 累计消耗：{{ kpis.totalTokens || 0 }} tok</div>
       </div>
 
       <div class="gov-card kpi-card">

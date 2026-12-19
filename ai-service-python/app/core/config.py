@@ -50,6 +50,7 @@ class Settings:
 
     # 检索与合规拒答阈值（正常命中置信度通常 > 0.53，越权与库外问题通常 < 0.38）
     REFUSAL_THRESHOLD: float = float(os.getenv("REFUSAL_THRESHOLD", "0.45"))
+    DEFAULT_THINKING_LEVEL: str = os.getenv("DEFAULT_THINKING_LEVEL", "medium").lower()
     EMBEDDING_DIM: int = int(os.getenv("EMBEDDING_DIM", "256"))
 
 

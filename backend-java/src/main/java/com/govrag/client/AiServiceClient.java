@@ -57,6 +57,7 @@ public class AiServiceClient {
                 res.put("hasApiKey", node.path("has_api_key").asBoolean(false));
                 res.put("storageBackend", node.path("storage_backend").asText("sqlite"));
                 res.put("refusalThreshold", node.path("refusal_threshold").asDouble(0.45));
+                res.put("defaultThinkingLevel", node.path("default_thinking_level").asText("medium"));
             }
             return res;
         } catch (Exception ex) {
@@ -122,6 +123,7 @@ public class AiServiceClient {
             m.put("ollamaBaseUrl", node.path("ollama_base_url").asText(""));
             m.put("ollamaModel", node.path("ollama_model").asText(""));
             m.put("refusalThreshold", node.path("refusal_threshold").asDouble(0.45));
+            m.put("defaultThinkingLevel", node.path("default_thinking_level").asText("medium"));
             m.put("storageBackend", node.path("storage_backend").asText("sqlite"));
         }
         return m;
@@ -234,6 +236,7 @@ public class AiServiceClient {
             UserPrincipal user,
             String strategy,
             String qaMode,
+            String thinkingLevel,
             int topK,
             String traceId,
             List<Map<String, String>> history
@@ -249,6 +252,9 @@ public class AiServiceClient {
         payload.put("auth_context", authCtx);
         payload.put("strategy", strategy);
         payload.put("qa_mode", qaMode != null ? qaMode : "strict");
+        if (thinkingLevel != null && !thinkingLevel.isBlank()) {
+            payload.put("thinking_level", thinkingLevel);
+        }
         payload.put("top_k", topK);
         payload.put("trace_id", traceId);
         payload.put("history", history != null ? history : List.of());
@@ -295,10 +301,23 @@ public class AiServiceClient {
                     steps.add(st);
                 }
             }
+            Map<String, Object> usageMap = null;
+            JsonNode uNode = node.path("usage");
+            if (uNode != null && !uNode.isMissingNode() && !uNode.isNull()) {
+                usageMap = new LinkedHashMap<>();
+                usageMap.put("promptTokens", uNode.path("prompt_tokens").asInt(0));
+                usageMap.put("completionTokens", uNode.path("completion_tokens").asInt(0));
+                usageMap.put("reasoningTokens", uNode.path("reasoning_tokens").asInt(0));
+                usageMap.put("totalTokens", uNode.path("total_tokens").asInt(0));
+                usageMap.put("estimatedCostCny", uNode.path("estimated_cost_cny").asDouble(0.0));
+            }
             return new AiRagResult(
                     node.path("intent").asText("policy_qa"),
                     node.path("rewritten_query").isNull() ? null : node.path("rewritten_query").asText(null),
                     node.path("answer").asText(""),
+                    node.path("reasoning_content").isNull() ? null : node.path("reasoning_content").asText(null),
+                    node.path("thinking_level").asText("medium"),
+                    usageMap,
                     node.path("refused").asBoolean(false),
                     node.path("refusal_reason").isNull() ? null : node.path("refusal_reason").asText(null),
                     node.path("retrieval_strategy").asText(strategy),
@@ -344,6 +363,9 @@ public class AiServiceClient {
             String intent,
             String rewrittenQuery,
             String answer,
+            String reasoningContent,
+            String thinkingLevel,
+            Map<String, Object> usage,
             boolean refused,
             String refusalReason,
             String retrievalStrategy,

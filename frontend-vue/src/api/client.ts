@@ -41,6 +41,14 @@ export interface PipelineStepItem {
   durationMs: number
 }
 
+export interface TokenUsageInfo {
+  promptTokens: number
+  completionTokens: number
+  reasoningTokens: number
+  totalTokens: number
+  estimatedCostCny: number
+}
+
 export interface QaAskResponse {
   sessionId: number
   messageId: number
@@ -48,6 +56,9 @@ export interface QaAskResponse {
   intent: 'greeting' | 'capability_help' | 'policy_qa' | 'general_chat'
   rewrittenQuery: string | null
   answer: string
+  reasoningContent?: string | null
+  thinkingLevel?: 'off' | 'low' | 'medium' | 'high'
+  usage?: TokenUsageInfo | null
   refused: boolean
   refusalReason: string | null
   desensitized: boolean
@@ -125,8 +136,22 @@ export const sessionApi = {
 }
 
 export const qaApi = {
-  ask: (question: string, strategy = 'hybrid_rerank', topK = 5, sessionId?: number | null, qaMode: 'strict' | 'general' = 'strict') =>
-    http.post<ApiEnvelope<QaAskResponse>>('/qa/ask', { question, strategy, qaMode, topK, sessionId: sessionId || undefined }).then((r) => r.data.data),
+  ask: (
+    question: string,
+    strategy = 'hybrid_rerank',
+    topK = 5,
+    sessionId?: number | null,
+    qaMode: 'strict' | 'general' = 'strict',
+    thinkingLevel: 'off' | 'low' | 'medium' | 'high' = 'medium'
+  ) =>
+    http.post<ApiEnvelope<QaAskResponse>>('/qa/ask', {
+      question,
+      strategy,
+      qaMode,
+      thinkingLevel,
+      topK,
+      sessionId: sessionId || undefined
+    }).then((r) => r.data.data),
   feedback: (messageId: number, feedback: 'UP' | 'DOWN', note?: string) =>
     http.post<ApiEnvelope<any>>(`/qa/messages/${messageId}/feedback`, { feedback, note }).then((r) => r.data.data)
 }

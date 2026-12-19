@@ -43,6 +43,9 @@ public class CitationDto {
         private String intent;
         private String rewrittenQuery;
         private String answer;
+        private String reasoningContent;
+        private String thinkingLevel;
+        private Map<String, Object> usage;
         private boolean refused;
         private String refusalReason;
         private boolean desensitized;
@@ -68,6 +71,12 @@ public class CitationDto {
         public void setRewrittenQuery(String rewrittenQuery) { this.rewrittenQuery = rewrittenQuery; }
         public String getAnswer() { return answer; }
         public void setAnswer(String answer) { this.answer = answer; }
+        public String getReasoningContent() { return reasoningContent; }
+        public void setReasoningContent(String reasoningContent) { this.reasoningContent = reasoningContent; }
+        public String getThinkingLevel() { return thinkingLevel; }
+        public void setThinkingLevel(String thinkingLevel) { this.thinkingLevel = thinkingLevel; }
+        public Map<String, Object> getUsage() { return usage; }
+        public void setUsage(Map<String, Object> usage) { this.usage = usage; }
         public boolean isRefused() { return refused; }
         public void setRefused(boolean refused) { this.refused = refused; }
         public String getRefusalReason() { return refusalReason; }

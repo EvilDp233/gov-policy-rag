@@ -64,6 +64,7 @@ public class DashboardService {
         long refusedCount = logs.stream().filter(l -> Boolean.TRUE.equals(l.getRefused())).count();
         long upCount = logs.stream().filter(l -> "UP".equalsIgnoreCase(l.getFeedback())).count();
         long downCount = logs.stream().filter(l -> "DOWN".equalsIgnoreCase(l.getFeedback())).count();
+        long totalTokens = logs.stream().mapToLong(l -> l.getTotalTokens() != null ? l.getTotalTokens() : 0L).sum();
         long avgLatency = Math.round(logs.stream().mapToInt(l -> l.getLatencyMs() != null ? l.getLatencyMs() : 0).average().orElse(0.0));
 
         // 密级分布（按可见文档统计）
@@ -127,7 +128,8 @@ public class DashboardService {
                 "refusedCount", refusedCount,
                 "avgLatencyMs", avgLatency,
                 "feedbackUp", upCount,
-                "feedbackDown", downCount
+                "feedbackDown", downCount,
+                "totalTokens", totalTokens
         ));
         res.put("securityDistribution", securityDist);
         res.put("trend", Map.of("dates", trendDates, "total", trendTotal, "refused", trendRefused));

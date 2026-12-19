@@ -64,6 +64,18 @@
 
         <el-divider />
 
+        <el-form-item label="默认思考深度档位">
+          <el-radio-group v-model="form.defaultThinkingLevel">
+            <el-radio-button value="off">关闭（极速 1x）</el-radio-button>
+            <el-radio-button value="low">低（轻量 1.5x）</el-radio-button>
+            <el-radio-button value="medium">中（均衡 2.5x）</el-radio-button>
+            <el-radio-button value="high">高（深度 4x）</el-radio-button>
+          </el-radio-group>
+          <div class="field-hint">
+            对应 DeepSeek 思考推理预算（<code>reasoning_effort</code> + <code>max_tokens</code> + 检索切片数）：关闭=900 tok / 低=1400 tok / 中=2600 tok / 高=4096 tok + 多条款交叉核验。问答页仍可按单次提问自由切换。
+          </div>
+        </el-form-item>
+
         <el-form-item label="合规拒答置信度阈值">
           <div style="width: 100%; display: flex; align-items: center; gap: 16px">
             <el-slider v-model="form.refusalThreshold" :min="0.15" :max="0.75" :step="0.01" style="flex: 1" />
@@ -96,7 +108,8 @@ const form = ref({
   llmApiKey: '',
   ollamaBaseUrl: 'http://127.0.0.1:11434',
   ollamaModel: 'qwen2.5:7b',
-  refusalThreshold: 0.45
+  refusalThreshold: 0.45,
+  defaultThinkingLevel: 'medium'
 })
 
 function applyPreset(vendor: 'deepseek' | 'qwen' | 'gemini') {
@@ -122,6 +135,7 @@ async function loadConfig() {
     form.value.ollamaBaseUrl = cfg.ollamaBaseUrl
     form.value.ollamaModel = cfg.ollamaModel
     form.value.refusalThreshold = cfg.refusalThreshold
+    form.value.defaultThinkingLevel = cfg.defaultThinkingLevel || 'medium'
     maskedKey.value = cfg.llmApiKeyMasked || ''
     form.value.llmApiKey = ''
   } finally {
@@ -138,7 +152,8 @@ async function saveConfig() {
       llmModel: form.value.llmModel,
       ollamaBaseUrl: form.value.ollamaBaseUrl,
       ollamaModel: form.value.ollamaModel,
-      refusalThreshold: form.value.refusalThreshold
+      refusalThreshold: form.value.refusalThreshold,
+      defaultThinkingLevel: form.value.defaultThinkingLevel
     }
     if (form.value.llmApiKey.trim()) {
       payload.llmApiKey = form.value.llmApiKey.trim()

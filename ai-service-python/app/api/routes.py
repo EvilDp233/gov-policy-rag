@@ -48,6 +48,7 @@ def health() -> Dict:
         "has_api_key": bool(settings.LLM_API_KEY),
         "chunk_count": chunk_store.count_chunks(),
         "refusal_threshold": settings.REFUSAL_THRESHOLD,
+        "default_thinking_level": settings.DEFAULT_THINKING_LEVEL,
     }
 
 
@@ -62,6 +63,7 @@ def get_runtime_config() -> Dict:
         "ollama_base_url": settings.OLLAMA_BASE_URL,
         "ollama_model": settings.OLLAMA_MODEL,
         "refusal_threshold": settings.REFUSAL_THRESHOLD,
+        "default_thinking_level": settings.DEFAULT_THINKING_LEVEL,
         "storage_backend": settings.STORAGE_BACKEND,
     }
 
@@ -77,6 +79,7 @@ def _persist_local_env() -> None:
         "OLLAMA_BASE_URL": settings.OLLAMA_BASE_URL,
         "OLLAMA_MODEL": settings.OLLAMA_MODEL,
         "REFUSAL_THRESHOLD": str(settings.REFUSAL_THRESHOLD),
+        "DEFAULT_THINKING_LEVEL": settings.DEFAULT_THINKING_LEVEL,
     }
     lines: List[str] = []
     seen = set()
@@ -112,6 +115,8 @@ def update_runtime_config(req: RuntimeConfigUpdate) -> Dict:
         settings.OLLAMA_MODEL = req.ollama_model.strip()
     if req.refusal_threshold is not None:
         settings.REFUSAL_THRESHOLD = float(req.refusal_threshold)
+    if req.default_thinking_level is not None:
+        settings.DEFAULT_THINKING_LEVEL = req.default_thinking_level
     _persist_local_env()
     return get_runtime_config()
 

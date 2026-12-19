@@ -60,6 +60,7 @@ class RagQueryRequest(BaseModel):
     auth_context: AuthContext
     strategy: str = Field(default="hybrid_rerank", pattern="^(hybrid_rerank|vector_only|bm25_only)$")
     qa_mode: str = Field(default="strict", pattern="^(strict|general)$")
+    thinking_level: Optional[str] = Field(default=None, pattern="^(off|low|medium|high)$")
     top_k: int = Field(default=5, ge=1, le=10)
     trace_id: Optional[str] = None
     force_extractive: bool = False
@@ -86,11 +87,21 @@ class PipelineStep(BaseModel):
     duration_ms: int = 0
 
 
+class TokenUsage(BaseModel):
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    reasoning_tokens: int = 0
+    total_tokens: int = 0
+    estimated_cost_cny: float = 0.0
+
+
 class RagQueryResponse(BaseModel):
     trace_id: str
-    intent: str = "policy_qa"  # greeting | capability_help | policy_qa
+    intent: str = "policy_qa"  # greeting | capability_help | policy_qa | general_chat
     rewritten_query: Optional[str] = None
     answer: str
+    reasoning_content: Optional[str] = None
+    thinking_level: str = "medium"
     refused: bool
     refusal_reason: Optional[str] = None
     retrieval_strategy: str
@@ -98,6 +109,7 @@ class RagQueryResponse(BaseModel):
     latency_ms: int
     authorized_pool_size: int = 0
     max_confidence: float = 0.0
+    usage: Optional[TokenUsage] = None
     citations: List[CitationItem] = Field(default_factory=list)
     pipeline_steps: List[PipelineStep] = Field(default_factory=list)
 
@@ -110,6 +122,7 @@ class RuntimeConfigUpdate(BaseModel):
     ollama_base_url: Optional[str] = None
     ollama_model: Optional[str] = None
     refusal_threshold: Optional[float] = Field(default=None, ge=0.1, le=0.9)
+    default_thinking_level: Optional[str] = Field(default=None, pattern="^(off|low|medium|high)$")
 
 
 class StrategyMetrics(BaseModel):

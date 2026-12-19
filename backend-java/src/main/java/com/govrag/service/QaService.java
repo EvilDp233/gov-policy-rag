@@ -156,11 +156,15 @@ public class QaService {
             throw new BizException(ErrorCode.RATE_LIMITED, "提问频率超过限制（每分钟最多 " + maxRequestsPerMinute + " 次）");
         }
 
-        // 2. 校验检索策略与对话模式
+        // 2. 校验检索策略、对话模式与思考深度档位
         String strategy = (req.getStrategy() != null && VALID_STRATEGIES.contains(req.getStrategy()))
                 ? req.getStrategy()
                 : "hybrid_rerank";
         String qaMode = "general".equalsIgnoreCase(req.getQaMode()) ? "general" : "strict";
+        String thinkingLevel = req.getThinkingLevel();
+        if (thinkingLevel != null && !Set.of("off", "low", "medium", "high").contains(thinkingLevel.toLowerCase())) {
+            thinkingLevel = null;
+        }
         int topK = req.getTopK() != null ? req.getTopK() : 5;
 
         // 3. 输入端敏感信息（PII）脱敏——敏感明文绝不送往 AI 微服务、会话表和审计库
@@ -179,9 +183,9 @@ public class QaService {
         userMsg.setCreatedAt(LocalDateTime.now());
         messageMapper.insert(userMsg);
 
-        // 6. 调用 Python AI 微服务（强制透传服务端解析的 JWT 权限上下文与历史对话）
+        // 6. 调用 Python AI 微服务（强制透传服务端解析的 JWT 权限上下文、思考档位与历史对话）
         AiServiceClient.AiRagResult aiRes = aiServiceClient.queryRag(
-                inputMask.getMaskedText(), user, strategy, qaMode, topK, traceId, recentHistory
+                inputMask.getMaskedText(), user, strategy, qaMode, thinkingLevel, topK, traceId, recentHistory
         );
 
         // 7. 输出端二次脱敏校验
@@ -215,6 +219,9 @@ public class QaService {
         response.setIntent(aiRes.intent());
         response.setRewrittenQuery(aiRes.rewrittenQuery());
         response.setAnswer(outputMask.getMaskedText());
+        response.setReasoningContent(aiRes.reasoningContent());
+        response.setThinkingLevel(aiRes.thinkingLevel());
+        response.setUsage(aiRes.usage());
         response.setRefused(aiRes.refused());
         response.setRefusalReason(aiRes.refusalReason());
         response.setDesensitized(inputMask.isDesensitized());
@@ -265,6 +272,12 @@ public class QaService {
         audit.setRefusalReason(aiRes.refusalReason());
         audit.setLlmProvider(aiRes.llmProvider());
         audit.setLatencyMs(latencyMs);
+        audit.setThinkingLevel(aiRes.thinkingLevel());
+        int totalTok = 0;
+        if (aiRes.usage() != null && aiRes.usage().get("totalTokens") instanceof Number n) {
+            totalTok = n.intValue();
+        }
+        audit.setTotalTokens(totalTok);
         audit.setCreatedAt(LocalDateTime.now());
         auditLogMapper.insert(audit);
 

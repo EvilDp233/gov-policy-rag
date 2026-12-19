@@ -107,11 +107,14 @@ class GovPolicyRagBackendTests {
         citation.setScore(0.92);
         citation.setSnippet("一线城市不超过500元/人·天");
 
-        Mockito.when(aiServiceClient.queryRag(anyString(), any(), anyString(), anyString(), anyInt(), anyString(), anyList()))
+        Mockito.when(aiServiceClient.queryRag(anyString(), any(), anyString(), anyString(), any(), anyInt(), anyString(), anyList()))
                 .thenReturn(new AiServiceClient.AiRagResult(
                         "policy_qa",
                         null,
                         "一线城市普通员工住宿上限为500元/天。",
+                        "先核对第六条一线城市住宿限额",
+                        "medium",
+                        Map.of("promptTokens", 120, "completionTokens", 80, "reasoningTokens", 40, "totalTokens", 200, "estimatedCostCny", 0.0008),
                         false,
                         null,
                         "hybrid_rerank",
