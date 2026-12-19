@@ -156,10 +156,11 @@ public class QaService {
             throw new BizException(ErrorCode.RATE_LIMITED, "提问频率超过限制（每分钟最多 " + maxRequestsPerMinute + " 次）");
         }
 
-        // 2. 校验检索策略
+        // 2. 校验检索策略与对话模式
         String strategy = (req.getStrategy() != null && VALID_STRATEGIES.contains(req.getStrategy()))
                 ? req.getStrategy()
                 : "hybrid_rerank";
+        String qaMode = "general".equalsIgnoreCase(req.getQaMode()) ? "general" : "strict";
         int topK = req.getTopK() != null ? req.getTopK() : 5;
 
         // 3. 输入端敏感信息（PII）脱敏——敏感明文绝不送往 AI 微服务、会话表和审计库
@@ -180,7 +181,7 @@ public class QaService {
 
         // 6. 调用 Python AI 微服务（强制透传服务端解析的 JWT 权限上下文与历史对话）
         AiServiceClient.AiRagResult aiRes = aiServiceClient.queryRag(
-                inputMask.getMaskedText(), user, strategy, topK, traceId, recentHistory
+                inputMask.getMaskedText(), user, strategy, qaMode, topK, traceId, recentHistory
         );
 
         // 7. 输出端二次脱敏校验

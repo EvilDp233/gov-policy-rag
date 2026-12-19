@@ -194,6 +194,53 @@ def generate_grounded_answer(
     return _local_provider.generate(question, citations), "local_extractive"
 
 
+def call_raw_llm_chat(
+    system_prompt: str,
+    user_prompt: str,
+    history: Optional[List[Dict[str, str]]] = None,
+) -> Tuple[Optional[str], str]:
+    """
+    当已配置真实云端 API Key 或 Ollama 时，用于自然寒暄、系统状态说明与通用协作问答；
+    未配置或异常时返回 (None, 'local_extractive') 由上层回退确定性模板。
+    """
+    messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
+    if history:
+        messages.extend(history[-6:])
+    messages.append({"role": "user", "content": user_prompt})
+
+    if settings.LLM_PROVIDER == "openai_compat" and settings.LLM_API_KEY:
+        try:
+            url = f"{settings.LLM_BASE_URL.rstrip('/')}/chat/completions"
+            headers = {
+                "Authorization": f"Bearer {settings.LLM_API_KEY}",
+                "Content-Type": "application/json",
+            }
+            payload = {"model": settings.LLM_MODEL, "temperature": 0.3, "messages": messages}
+            with _build_cloud_httpx_client(settings.LLM_TIMEOUT_SEC) as client:
+                resp = client.post(url, headers=headers, json=payload)
+                resp.raise_for_status()
+                text = resp.json()["choices"][0]["message"]["content"].strip()
+                return text, f"openai_compat:{settings.LLM_MODEL}"
+        except Exception as exc:
+            logger.warning("Direct cloud LLM chat failed: %s", exc)
+            return None, "local_extractive(fallback)"
+
+    if settings.LLM_PROVIDER == "ollama":
+        try:
+            url = f"{settings.OLLAMA_BASE_URL.rstrip('/')}/api/chat"
+            payload = {"model": settings.OLLAMA_MODEL, "stream": False, "options": {"temperature": 0.3}, "messages": messages}
+            with httpx.Client(timeout=settings.LLM_TIMEOUT_SEC, trust_env=False) as client:
+                resp = client.post(url, json=payload)
+                resp.raise_for_status()
+                text = resp.json()["message"]["content"].strip()
+                return text, f"ollama:{settings.OLLAMA_MODEL}"
+        except Exception as exc:
+            logger.warning("Direct Ollama chat failed: %s", exc)
+            return None, "local_extractive(fallback)"
+
+    return None, "local_extractive"
+
+
 def _extract_http_error(exc: httpx.HTTPStatusError) -> str:
     try:
         err_json = exc.response.json()

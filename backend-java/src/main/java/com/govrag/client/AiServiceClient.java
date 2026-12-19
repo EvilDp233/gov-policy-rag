@@ -233,6 +233,7 @@ public class AiServiceClient {
             String maskedQuestion,
             UserPrincipal user,
             String strategy,
+            String qaMode,
             int topK,
             String traceId,
             List<Map<String, String>> history
@@ -247,6 +248,7 @@ public class AiServiceClient {
         payload.put("question", maskedQuestion);
         payload.put("auth_context", authCtx);
         payload.put("strategy", strategy);
+        payload.put("qa_mode", qaMode != null ? qaMode : "strict");
         payload.put("top_k", topK);
         payload.put("trace_id", traceId);
         payload.put("history", history != null ? history : List.of());

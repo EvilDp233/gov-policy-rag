@@ -32,7 +32,13 @@
             <el-radio-button value="vector_only">纯向量</el-radio-button>
           </el-radio-group>
         </div>
-        <el-tag size="small" type="info" effect="plain">支持多轮追问上下文记忆</el-tag>
+        <div class="toolbar-left">
+          <span class="toolbar-label">对话模式：</span>
+          <el-radio-group v-model="qaMode" size="small">
+            <el-radio-button value="strict">严格合规（防幻觉）</el-radio-button>
+            <el-radio-button value="general">制度优先 + 通用协作</el-radio-button>
+          </el-radio-group>
+        </div>
       </div>
 
       <div class="quick-prompts">
@@ -64,7 +70,10 @@
             <div class="msg-meta">
               <span class="msg-sender">{{ msg.role === 'user' ? auth.user?.displayName : 'GovPolicyRAG 合规助手' }}</span>
               <span v-if="msg.meta" class="msg-tags">
-                <el-tag v-if="msg.meta.intent && msg.meta.intent !== 'policy_qa'" type="primary" size="small" effect="plain">
+                <el-tag v-if="msg.meta.intent === 'general_chat'" type="warning" size="small" effect="plain">
+                  通用协作回复（非制度依据）
+                </el-tag>
+                <el-tag v-else-if="msg.meta.intent && msg.meta.intent !== 'policy_qa'" type="primary" size="small" effect="plain">
                   智能引导
                 </el-tag>
                 <el-tag v-if="msg.meta.desensitized" type="warning" size="small" effect="dark">
@@ -249,6 +258,7 @@ const auth = useAuthStore()
 const sessions = ref<any[]>([])
 const currentSessionId = ref<number | null>(null)
 const strategy = ref<'hybrid_rerank' | 'bm25_only' | 'vector_only'>('hybrid_rerank')
+const qaMode = ref<'strict' | 'general'>('strict')
 const question = ref('')
 const sending = ref(false)
 const messages = ref<ChatMessage[]>([])
@@ -366,7 +376,7 @@ async function handleSend() {
 
   sending.value = true
   try {
-    const res = await qaApi.ask(q, strategy.value, 5, currentSessionId.value)
+    const res = await qaApi.ask(q, strategy.value, 5, currentSessionId.value, qaMode.value)
     currentSessionId.value = res.sessionId
     messages.value.push({
       id: res.messageId,

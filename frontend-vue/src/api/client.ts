@@ -45,7 +45,7 @@ export interface QaAskResponse {
   sessionId: number
   messageId: number
   traceId: string
-  intent: 'greeting' | 'capability_help' | 'policy_qa'
+  intent: 'greeting' | 'capability_help' | 'policy_qa' | 'general_chat'
   rewrittenQuery: string | null
   answer: string
   refused: boolean
@@ -125,8 +125,8 @@ export const sessionApi = {
 }
 
 export const qaApi = {
-  ask: (question: string, strategy = 'hybrid_rerank', topK = 5, sessionId?: number | null) =>
-    http.post<ApiEnvelope<QaAskResponse>>('/qa/ask', { question, strategy, topK, sessionId: sessionId || undefined }).then((r) => r.data.data),
+  ask: (question: string, strategy = 'hybrid_rerank', topK = 5, sessionId?: number | null, qaMode: 'strict' | 'general' = 'strict') =>
+    http.post<ApiEnvelope<QaAskResponse>>('/qa/ask', { question, strategy, qaMode, topK, sessionId: sessionId || undefined }).then((r) => r.data.data),
   feedback: (messageId: number, feedback: 'UP' | 'DOWN', note?: string) =>
     http.post<ApiEnvelope<any>>(`/qa/messages/${messageId}/feedback`, { feedback, note }).then((r) => r.data.data)
 }

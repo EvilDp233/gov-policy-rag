@@ -14,6 +14,8 @@ public class QaAskRequest {
 
     private String strategy = "hybrid_rerank";
 
+    private String qaMode = "strict";
+
     @Min(1)
     @Max(10)
     private Integer topK = 5;
@@ -24,6 +26,8 @@ public class QaAskRequest {
     public void setQuestion(String question) { this.question = question; }
     public String getStrategy() { return strategy; }
     public void setStrategy(String strategy) { this.strategy = strategy; }
+    public String getQaMode() { return qaMode; }
+    public void setQaMode(String qaMode) { this.qaMode = qaMode; }
     public Integer getTopK() { return topK; }
     public void setTopK(Integer topK) { this.topK = topK; }
 }

@@ -59,6 +59,7 @@ class RagQueryRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=2000)
     auth_context: AuthContext
     strategy: str = Field(default="hybrid_rerank", pattern="^(hybrid_rerank|vector_only|bm25_only)$")
+    qa_mode: str = Field(default="strict", pattern="^(strict|general)$")
     top_k: int = Field(default=5, ge=1, le=10)
     trace_id: Optional[str] = None
     force_extractive: bool = False

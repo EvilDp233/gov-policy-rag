@@ -107,7 +107,7 @@ class GovPolicyRagBackendTests {
         citation.setScore(0.92);
         citation.setSnippet("一线城市不超过500元/人·天");
 
-        Mockito.when(aiServiceClient.queryRag(anyString(), any(), anyString(), anyInt(), anyString(), anyList()))
+        Mockito.when(aiServiceClient.queryRag(anyString(), any(), anyString(), anyString(), anyInt(), anyString(), anyList()))
                 .thenReturn(new AiServiceClient.AiRagResult(
                         "policy_qa",
                         null,

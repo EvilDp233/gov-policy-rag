@@ -5,13 +5,13 @@ import uuid
 from typing import List
 
 from app.core.config import settings
-from app.schemas.models import PipelineStep, RagQueryRequest, RagQueryResponse
+from app.schemas.models import AuthContext, PipelineStep, RagQueryRequest, RagQueryResponse
 from app.services.intent_router import (
     build_conversational_reply,
     classify_intent,
     rewrite_with_history,
 )
-from app.services.llm_provider import generate_grounded_answer
+from app.services.llm_provider import call_raw_llm_chat, generate_grounded_answer
 from app.services.retriever import HybridRetriever
 from app.storage.chunk_store import SqliteChunkStore, chunk_store as default_store
 
@@ -21,11 +21,16 @@ REFUSAL_MSG_NO_AUTH = (
     "未在您当前部门及密级权限范围内的有效制度中检索到相关依据。\n\n"
     "- 若涉及跨部门或更高密级制度，请联系对应制度归属部门或风控管理员申请授权。"
 )
+REFUSAL_MSG_RBAC_BLOCK = (
+    "### RBAC 越权访问拦截\n\n"
+    "系统检测到该问题涉及您当前部门或密级权限范围之外的受限制度，已由安全网关强制拦截，禁止检索与模型作答。\n\n"
+    "- 如确属业务需要，请联系对应制度归属部门或管理员申请查阅授权。"
+)
 REFUSAL_MSG_LOW_CONF = (
     "### 合规拒答（未检索到有效制度依据）\n\n"
-    "在您当前权限范围内的制度知识库中，未找到与该问题直接相关的明确条款依据（最高检索置信度低于合规阈值）。\n\n"
-    "- 为严格防范大模型幻觉与越权推测，系统已拒绝臆测作答；\n"
-    "- 如您想了解当前权限可查询哪些制度，可直接输入 **“我能查哪些制度”**。"
+    "当前处于 **严格制度合规模式**，在您权限范围内的制度知识库中未找到与该问题直接相关的明确条款依据（最高检索置信度低于合规阈值）。\n\n"
+    "- 如需进行非制度类的通用办公对话（如写邮件、概念解释、公文润色），可在顶部切换至 **「制度优先 + 通用协作」** 模式；\n"
+    "- 如您想了解当前权限可查哪些制度，可直接输入 **“我能查哪些制度”**。"
 )
 
 
@@ -34,19 +39,45 @@ class RagPipeline:
         self.store = store
         self.retriever = HybridRetriever(store=store)
 
+    def _active_model_status_text(self) -> str:
+        if settings.LLM_PROVIDER == "openai_compat" and settings.LLM_API_KEY:
+            return f"已接入云端大模型通道（`openai_compat:{settings.LLM_MODEL}`，API Key 已生效）"
+        if settings.LLM_PROVIDER == "ollama":
+            return f"已配置本地私有化 Ollama 通道（`ollama:{settings.OLLAMA_MODEL}`）"
+        return "当前运行在离线原文溯源模式（未配置外部 API Key）"
+
+    def _touches_restricted_policy(self, query: str, auth: AuthContext) -> bool:
+        """
+        在「制度优先 + 通用协作」模式下，仍需防范低权限员工借通用对话套取高密级制度：
+        用管理员视角静默探测是否高置信命中当前用户无权访问的文档；若命中则强制拦截且绝不泄露任何原文。
+        """
+        if auth.role.upper() == "ADMIN" and auth.clearance_level >= 3:
+            return False
+        admin_ctx = AuthContext(user_id=0, role="ADMIN", department="ALL", clearance_level=3)
+        all_cits, max_all_conf, _ = self.retriever.retrieve(query, admin_ctx, "hybrid_rerank", top_k=3)
+        if max_all_conf < settings.REFUSAL_THRESHOLD:
+            return False
+        for c in all_cits:
+            if c.score >= settings.REFUSAL_THRESHOLD:
+                unauthorized_level = c.security_level > auth.clearance_level
+                unauthorized_dept = (auth.role.upper() != "ADMIN") and (c.department not in ("ALL", auth.department.upper()))
+                if unauthorized_level or unauthorized_dept:
+                    return True
+        return False
+
     def query(self, req: RagQueryRequest) -> RagQueryResponse:
         start = time.perf_counter()
         trace_id = req.trace_id or f"tr-{uuid.uuid4().hex[:16]}"
         steps: List[PipelineStep] = []
 
-        # Step 1: 意图路由（区分寒暄/功能引导 vs 正式合规检索）
+        # Step 1: 意图路由（区分寒暄/系统状态引导 vs 正式合规检索）
         t0 = time.perf_counter()
         intent = classify_intent(req.question)
         steps.append(
             PipelineStep(
                 step="意图路由",
                 status="ok",
-                detail="寒暄/引导对话" if intent != "policy_qa" else "政企制度合规问答",
+                detail="寒暄/能力与状态咨询" if intent != "policy_qa" else f"合规问答 ({'严格模式' if req.qa_mode == 'strict' else '协作模式'})",
                 duration_ms=int((time.perf_counter() - t0) * 1000),
             )
         )
@@ -58,16 +89,49 @@ class RagPipeline:
                 department=req.auth_context.department,
                 clearance_level=req.auth_context.clearance_level,
             )
-            doc_cnt = len({c["doc_code"] for c in authorized_docs})
+            seen_docs = {}
+            for c in authorized_docs:
+                if c["doc_code"] not in seen_docs:
+                    seen_docs[c["doc_code"]] = f"《{c['doc_title']}》({c['doc_code']})"
             steps.append(
                 PipelineStep(
                     step="RBAC 权限画像",
                     status="ok",
-                    detail=f"授权有效制度 {doc_cnt} 份（{len(authorized_docs)} 条切片）",
+                    detail=f"授权有效制度 {len(seen_docs)} 份（{len(authorized_docs)} 条切片）",
                     duration_ms=int((time.perf_counter() - t_auth) * 1000),
                 )
             )
-            answer = build_conversational_reply(intent, req.auth_context, authorized_docs)
+
+            answer = None
+            provider_used = "intent_router"
+            if not req.force_extractive:
+                sys_prompt = (
+                    "你是政企制度合规智能问答助手 GovPolicyRAG。"
+                    f"当前模型状态：{self._active_model_status_text()}。"
+                    f"当前登录用户角色：{req.auth_context.role}，部门：{req.auth_context.department}，密级：{req.auth_context.clearance_level}。"
+                    f"该用户当前有权查阅的制度清单：{', '.join(seen_docs.values()) if seen_docs else '暂无'}。"
+                    "请用专业、友好、简洁的 Markdown 回答用户的寒暄、功能咨询或当前模型状态询问，"
+                    "绝对不要提及或猜测清单之外的任何未授权制度，并可顺手推荐 2-3 个可直接提问的业务问题。"
+                )
+                hist_dicts = [{"role": h.role, "content": h.content} for h in req.history]
+                t_llm = time.perf_counter()
+                llm_text, used = call_raw_llm_chat(sys_prompt, req.question, hist_dicts)
+                if llm_text:
+                    answer = llm_text
+                    provider_used = used
+                    steps.append(
+                        PipelineStep(
+                            step="大模型自然交互",
+                            status="ok",
+                            detail=f"通道 {provider_used} 实时生成",
+                            duration_ms=int((time.perf_counter() - t_llm) * 1000),
+                        )
+                    )
+
+            if not answer:
+                answer = build_conversational_reply(intent, req.auth_context, authorized_docs)
+                answer += f"\n\n> 当前模型状态：{self._active_model_status_text()}"
+
             latency = int((time.perf_counter() - start) * 1000)
             return RagQueryResponse(
                 trace_id=trace_id,
@@ -77,7 +141,7 @@ class RagPipeline:
                 refused=False,
                 refusal_reason=None,
                 retrieval_strategy=req.strategy,
-                llm_provider="intent_router",
+                llm_provider=provider_used,
                 latency_ms=latency,
                 authorized_pool_size=len(authorized_docs),
                 max_confidence=1.0,
@@ -92,7 +156,7 @@ class RagPipeline:
                 PipelineStep(
                     step="多轮指代消解",
                     status="ok",
-                    detail=f"结合历史会话重构检索词",
+                    detail="结合历史会话重构检索词",
                     duration_ms=0,
                 )
             )
@@ -136,14 +200,75 @@ class RagPipeline:
         steps.append(
             PipelineStep(
                 step="Pre-Filtering 混合检索",
-                status="ok" if max_conf >= settings.REFUSAL_THRESHOLD else "blocked",
+                status="ok" if max_conf >= settings.REFUSAL_THRESHOLD else "warn",
                 detail=f"授权池 {pool_size} 条切片 → Top-1 置信度 {max_conf * 100:.1f}%（阈值 {settings.REFUSAL_THRESHOLD * 100:.0f}%）",
                 duration_ms=ret_ms,
             )
         )
 
-        # Step 4: 防幻觉合规拒答门控
+        # Step 4: 低置信度门控（严格模式直接拒答；协作模式先校验是否触碰受限高密级制度再放行通用大模型）
         if max_conf < settings.REFUSAL_THRESHOLD:
+            if req.qa_mode == "general" and not req.force_extractive:
+                if self._touches_restricted_policy(effective_query, req.auth_context):
+                    steps.append(
+                        PipelineStep(
+                            step="越权碰撞拦截",
+                            status="blocked",
+                            detail="检测到触碰更高密级或跨部门受限制度，协作模式仍强制拦截",
+                            duration_ms=0,
+                        )
+                    )
+                    latency = int((time.perf_counter() - start) * 1000)
+                    return RagQueryResponse(
+                        trace_id=trace_id,
+                        intent="policy_qa",
+                        rewritten_query=rewritten_query,
+                        answer=REFUSAL_MSG_RBAC_BLOCK,
+                        refused=True,
+                        refusal_reason="RBAC_RESTRICTED_COLLISION",
+                        retrieval_strategy=req.strategy,
+                        llm_provider="policy_guard",
+                        latency_ms=latency,
+                        authorized_pool_size=pool_size,
+                        max_confidence=round(max_conf, 4),
+                        citations=[],
+                        pipeline_steps=steps,
+                    )
+
+                t_gen = time.perf_counter()
+                gen_sys = (
+                    "你是政企办公智能助手 GovPolicyRAG（当前处于「制度优先 + 通用协作」模式）。"
+                    "当前问题未命中企业规章制度条款。请先在开头用一句话声明“以下为通用办公参考建议，非本公司正式制度条款”，"
+                    "然后专业、清晰地回答用户问题，严禁编造本公司内部制度条文。"
+                )
+                hist_dicts = [{"role": h.role, "content": h.content} for h in req.history]
+                llm_text, used = call_raw_llm_chat(gen_sys, req.question, hist_dicts)
+                if llm_text:
+                    steps.append(
+                        PipelineStep(
+                            step="通用协作生成",
+                            status="warn",
+                            detail=f"非制度库内容，已由 {used} 生成通用参考",
+                            duration_ms=int((time.perf_counter() - t_gen) * 1000),
+                        )
+                    )
+                    latency = int((time.perf_counter() - start) * 1000)
+                    return RagQueryResponse(
+                        trace_id=trace_id,
+                        intent="general_chat",
+                        rewritten_query=rewritten_query,
+                        answer=llm_text,
+                        refused=False,
+                        refusal_reason=None,
+                        retrieval_strategy=req.strategy,
+                        llm_provider=used,
+                        latency_ms=latency,
+                        authorized_pool_size=pool_size,
+                        max_confidence=round(max_conf, 4),
+                        citations=[],
+                        pipeline_steps=steps,
+                    )
+
             steps.append(
                 PipelineStep(
                     step="防幻觉门控",
@@ -169,7 +294,7 @@ class RagPipeline:
                 pipeline_steps=steps,
             )
 
-        # Step 5: 过滤低噪引用并生成带溯源回答
+        # Step 5: 过滤低噪引用并调用大模型/溯源引擎生成带原文引用的回答
         filtered_citations = [
             c for c in citations
             if c.score >= max(settings.REFUSAL_THRESHOLD * 0.85, max_conf * 0.45)

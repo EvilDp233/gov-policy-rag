@@ -15,6 +15,7 @@ _CAPABILITY_PATTERNS = [
     re.compile(r"(你是谁|你叫什么|介绍一下你自己|你是什么|自我介绍)"),
     re.compile(r"(你能做什么|有什么功能|怎么用|如何使用|帮助|帮我什么)"),
     re.compile(r"(我能查|我可以查|有哪些制度|能查哪些|权限范围|可见制度|有什么制度)"),
+    re.compile(r"(api\s*key|apikey|大模型|什么模型|接入.*模型|离线|deepseek|ollama|当前.*模式|模型通道)"),
 ]
 
 # 典型的多轮追问指代模式（省略了上一轮业务主语）
@@ -99,14 +100,17 @@ def build_conversational_reply(
     )
 
 
+_STANDALONE_TASK_RE = re.compile(r"^(帮我|请帮我|请问|请|写一|生成|总结|翻译|解释|介绍)")
+
+
 def rewrite_with_history(question: str, history: List[HistoryTurn]) -> Tuple[str, Optional[str]]:
     """
     多轮对话指代消解（Contextual Query Rewriting）：
-    若当前问题较短且呈现追问/省略主语特征，结合最近一条用户提问补全检索上下文。
-    返回: (effective_query, rewritten_query_or_None)
+    仅当当前问题呈现明显省略主语的追问特征时，才结合最近一条制度提问补全检索上下文，
+    避免将全新的独立任务误拼到上一轮主题上。
     """
     q = question.strip()
-    if not history or len(q) >= 28:
+    if not history or len(q) >= 24 or _STANDALONE_TASK_RE.match(q):
         return q, None
 
     last_user_q = None
@@ -120,7 +124,7 @@ def rewrite_with_history(question: str, history: List[HistoryTurn]) -> Tuple[str
     if not last_user_q:
         return q, None
 
-    if len(q) <= 18 or _FOLLOWUP_RE.match(q):
+    if _FOLLOWUP_RE.match(q) or len(q) <= 8:
         merged = f"{last_user_q}（追问：{q}）"
         return merged, merged
     return q, None
