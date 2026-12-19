@@ -1,0 +1,39 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gov-policy-rag-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+
+govrag:
+  jwt:
+    secret: ${JWT_SECRET:govrag-jwt-secret-key-must-be-at-least-32-bytes-long-2026}
+    expiration-seconds: 86400
+  ai-service:
+    base-url: ${AI_SERVICE_URL:http://127.0.0.1:8001}
+    internal-token: ${INTERNAL_API_TOKEN:govrag-internal-secret-2026}
+    timeout-seconds: 40
+  rate-limit:
+    qa-requests-per-minute: 30
+  seed:
+    enabled: true
+    policies-dir: ${SEED_POLICIES_DIR:../data/sample_policies}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

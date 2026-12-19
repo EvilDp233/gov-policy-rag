@@ -28,6 +28,7 @@ dist/
 *.local
 
 # Local runtime DB / data / uploads
+data/runtime/
 *.db
 *.sqlite
 *.sqlite3

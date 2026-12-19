@@ -1,0 +1,257 @@
+package com.govrag.client;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.govrag.common.BizException;
+import com.govrag.common.ErrorCode;
+import com.govrag.common.TraceIdHolder;
+import com.govrag.dto.CitationDto;
+import com.govrag.security.UserPrincipal;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+@Component
+public class AiServiceClient {
+    private static final Logger log = LoggerFactory.getLogger(AiServiceClient.class);
+
+    private final RestClient restClient;
+    private final String internalToken;
+
+    public AiServiceClient(
+            @Value("${govrag.ai-service.base-url}") String baseUrl,
+            @Value("${govrag.ai-service.internal-token}") String internalToken,
+            @Value("${govrag.ai-service.timeout-seconds:40}") int timeoutSeconds
+    ) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(5_000);
+        factory.setReadTimeout(timeoutSeconds * 1_000);
+        this.restClient = RestClient.builder()
+                .baseUrl(baseUrl)
+                .requestFactory(factory)
+                .build();
+        this.internalToken = internalToken;
+    }
+
+    public Map<String, Object> health() {
+        try {
+            JsonNode node = restClient.get()
+                    .uri("/internal/v1/health")
+                    .retrieve()
+                    .body(JsonNode.class);
+            Map<String, Object> res = new HashMap<>();
+            if (node != null) {
+                res.put("status", node.path("status").asText("UP"));
+                res.put("chunkCount", node.path("chunk_count").asInt(0));
+                res.put("llmProvider", node.path("llm_provider").asText("unknown"));
+                res.put("storageBackend", node.path("storage_backend").asText("sqlite"));
+            }
+            return res;
+        } catch (Exception ex) {
+            return Map.of("status", "DOWN", "error", ex.getMessage());
+        }
+    }
+
+    public UpsertIndexResult upsertDocument(
+            Long docId,
+            String docCode,
+            String docTitle,
+            String department,
+            int securityLevel,
+            String status,
+            String contentText,
+            String fileBase64,
+            String fileFormat
+    ) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("doc_id", docId);
+        payload.put("doc_code", docCode);
+        payload.put("doc_title", docTitle);
+        payload.put("department", department);
+        payload.put("security_level", securityLevel);
+        payload.put("status", status);
+        payload.put("content_text", contentText);
+        payload.put("file_base64", fileBase64);
+        payload.put("file_format", fileFormat);
+
+        try {
+            JsonNode node = restClient.post()
+                    .uri("/internal/v1/index/upsert")
+                    .header("X-Internal-Token", internalToken)
+                    .header(TraceIdHolder.HEADER_NAME, TraceIdHolder.getOrGenerate())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (node == null) {
+                throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "AI 索引服务返回为空");
+            }
+            return new UpsertIndexResult(
+                    node.path("chunk_count").asInt(0),
+                    node.path("extracted_text").asText(contentText != null ? contentText : "")
+            );
+        } catch (BizException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.error("Failed to upsert document {} into AI service", docId, ex);
+            throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "同步制度切片到 AI 服务失败：" + ex.getMessage());
+        }
+    }
+
+    public void updateDocumentStatus(Long docId, String status) {
+        try {
+            restClient.post()
+                    .uri("/internal/v1/index/status")
+                    .header("X-Internal-Token", internalToken)
+                    .header(TraceIdHolder.HEADER_NAME, TraceIdHolder.getOrGenerate())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("doc_id", docId, "status", status))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception ex) {
+            log.warn("Failed to sync document {} status {} to AI service: {}", docId, status, ex.getMessage());
+            throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "同步文档停启状态至 AI 索引失败");
+        }
+    }
+
+    public void deleteDocument(Long docId) {
+        try {
+            restClient.delete()
+                    .uri("/internal/v1/index/{docId}", docId)
+                    .header("X-Internal-Token", internalToken)
+                    .header(TraceIdHolder.HEADER_NAME, TraceIdHolder.getOrGenerate())
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception ex) {
+            log.warn("Failed to delete document {} from AI index: {}", docId, ex.getMessage());
+        }
+    }
+
+    public List<Map<String, Object>> getDocumentChunks(Long docId) {
+        try {
+            JsonNode arr = restClient.get()
+                    .uri("/internal/v1/index/{docId}/chunks", docId)
+                    .header("X-Internal-Token", internalToken)
+                    .header(TraceIdHolder.HEADER_NAME, TraceIdHolder.getOrGenerate())
+                    .retrieve()
+                    .body(JsonNode.class);
+            List<Map<String, Object>> chunks = new ArrayList<>();
+            if (arr != null && arr.isArray()) {
+                for (JsonNode n : arr) {
+                    Map<String, Object> item = new HashMap<>();
+                    item.put("chunkId", n.path("chunk_id").asText());
+                    item.put("chapter", n.path("chapter").asText());
+                    item.put("articleNo", n.path("article_no").asText());
+                    item.put("chunkIndex", n.path("chunk_index").asInt());
+                    item.put("content", n.path("content").asText());
+                    item.put("status", n.path("status").asText());
+                    chunks.add(item);
+                }
+            }
+            return chunks;
+        } catch (Exception ex) {
+            throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "读取切片预览失败：" + ex.getMessage());
+        }
+    }
+
+    public AiRagResult queryRag(String maskedQuestion, UserPrincipal user, String strategy, int topK, String traceId) {
+        Map<String, Object> authCtx = Map.of(
+                "user_id", user.getUserId(),
+                "role", user.getRole(),
+                "department", user.getDepartment(),
+                "clearance_level", user.getClearanceLevel()
+        );
+        Map<String, Object> payload = Map.of(
+                "question", maskedQuestion,
+                "auth_context", authCtx,
+                "strategy", strategy,
+                "top_k", topK,
+                "trace_id", traceId
+        );
+        try {
+            JsonNode node = restClient.post()
+                    .uri("/internal/v1/rag/query")
+                    .header("X-Internal-Token", internalToken)
+                    .header(TraceIdHolder.HEADER_NAME, traceId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (node == null) {
+                throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "AI 问答服务返回为空");
+            }
+            List<CitationDto> citations = new ArrayList<>();
+            JsonNode citArr = node.path("citations");
+            if (citArr.isArray()) {
+                for (JsonNode c : citArr) {
+                    CitationDto dto = new CitationDto();
+                    dto.setChunkId(c.path("chunk_id").asText());
+                    dto.setDocId(c.path("doc_id").asLong());
+                    dto.setDocCode(c.path("doc_code").asText());
+                    dto.setDocTitle(c.path("doc_title").asText());
+                    dto.setDepartment(c.path("department").asText());
+                    dto.setSecurityLevel(c.path("security_level").asInt());
+                    dto.setChapter(c.path("chapter").asText());
+                    dto.setArticleNo(c.path("article_no").asText());
+                    dto.setSnippet(c.path("snippet").asText());
+                    dto.setScore(c.path("score").asDouble());
+                    citations.add(dto);
+                }
+            }
+            return new AiRagResult(
+                    node.path("answer").asText(""),
+                    node.path("refused").asBoolean(false),
+                    node.path("refusal_reason").isNull() ? null : node.path("refusal_reason").asText(null),
+                    node.path("retrieval_strategy").asText(strategy),
+                    node.path("llm_provider").asText("local_extractive"),
+                    citations
+            );
+        } catch (BizException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.error("AI RAG query failed [traceId={}]", traceId, ex);
+            throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "调用 AI 检索引擎失败：" + ex.getMessage());
+        }
+    }
+
+    public JsonNode runEvaluation(int topK) {
+        try {
+            JsonNode node = restClient.post()
+                    .uri("/internal/v1/eval/run")
+                    .header("X-Internal-Token", internalToken)
+                    .header(TraceIdHolder.HEADER_NAME, TraceIdHolder.getOrGenerate())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("top_k", topK))
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (node == null) {
+                throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "离线评测返回为空");
+            }
+            return node;
+        } catch (BizException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.error("Offline evaluation call failed", ex);
+            throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "调用离线评测引擎失败：" + ex.getMessage());
+        }
+    }
+
+    public record UpsertIndexResult(int chunkCount, String extractedText) {}
+
+    public record AiRagResult(
+            String answer,
+            boolean refused,
+            String refusalReason,
+            String retrievalStrategy,
+            String llmProvider,
+            List<CitationDto> citations
+    ) {}
+}
