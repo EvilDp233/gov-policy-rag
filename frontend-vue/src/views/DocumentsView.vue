@@ -7,19 +7,19 @@
           <el-option label="生效中" value="ACTIVE" />
           <el-option label="已停用" value="INACTIVE" />
         </el-select>
-        <el-button type="primary" plain @click="loadDocs">查询</el-button>
+        <el-button class="btn-butter" @click="loadDocs">查询</el-button>
       </div>
 
       <div class="actions">
-        <el-button v-if="auth.isAdmin" plain @click="handleSyncAll" :loading="syncing">同步全量索引</el-button>
-        <el-button v-if="auth.canUpload" type="primary" @click="uploadVisible = true">新增 / 上传制度</el-button>
+        <el-button v-if="auth.isAdmin" @click="handleSyncAll" :loading="syncing">同步全量索引</el-button>
+        <el-button v-if="auth.canUpload" type="primary" @click="uploadVisible = true">+ 新增 / 上传制度</el-button>
       </div>
     </div>
 
     <div class="scope-banner">
-      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
       <span>
-        <strong>权限隔离说明：</strong>当前账号（{{ auth.user?.displayName }} · {{ auth.user?.clearanceLabel }}）仅展示并允许检索有权限的制度文档，变更状态将自动递增语料版本号并刷新缓存。
+        <strong>权限隔离保护中：</strong>当前账号（{{ auth.user?.displayName }} · {{ auth.user?.clearanceLabel }}）仅展示并允许检索有权限的制度文档；启用/停用将自动刷新权限隔离缓存。
       </span>
     </div>
 
@@ -73,7 +73,6 @@
       </el-table-column>
     </el-table>
 
-    <!-- 上传 / 录入新制度弹窗 -->
     <el-dialog v-model="uploadVisible" title="新增 / 上传制度文档" width="600px">
       <el-form :model="form" label-width="96px">
         <el-form-item label="制度编号" required>
@@ -103,7 +102,7 @@
         </el-form-item>
         <el-form-item label="上传文件">
           <input type="file" accept=".md,.txt,.pdf,.docx" @change="onFileChange" />
-          <div class="file-tip">支持 .md / .txt / .pdf / .docx；也可不选文件直接在下方粘贴条款正文</div>
+          <div class="file-tip">支持 .md / .txt / .pdf / .docx；也可直接在下方粘贴条款正文</div>
         </el-form-item>
         <el-form-item label="正文文本">
           <el-input v-model="form.contentText" type="textarea" :rows="6" placeholder="第一条 ..." />
@@ -115,17 +114,16 @@
       </template>
     </el-dialog>
 
-    <!-- 红头制度全文阅读抽屉 -->
-    <el-drawer v-model="fullReaderVisible" title="授权制度全文阅览" size="50%">
+    <el-drawer v-model="fullReaderVisible" title="授权制度全文手册" size="50%">
       <div v-if="fullReaderDoc" class="reader-sheet">
-        <div class="reader-code mono">{{ fullReaderDoc.docCode }}</div>
-        <h2 class="reader-title">{{ fullReaderDoc.title }}</h2>
-        <div class="red-header-rule" style="margin: 12px 0 16px"></div>
+        <div class="reader-head">
+          <span class="reader-code mono">{{ fullReaderDoc.docCode }}</span>
+          <h2 class="reader-title">{{ fullReaderDoc.title }}</h2>
+        </div>
         <div class="reader-body">{{ fullReaderDoc.contentText }}</div>
       </div>
     </el-drawer>
 
-    <!-- 切片预览抽屉 -->
     <el-drawer v-model="chunkDrawerVisible" :title="`条款切片预览 · ${currentDocTitle}`" size="48%">
       <div v-if="chunksLoading" style="padding: 20px; color: var(--ink-muted)">加载中...</div>
       <div v-else class="chunk-list">
@@ -287,13 +285,13 @@ onMounted(loadDocs)
 .scope-banner {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 10px 14px;
+  gap: 10px;
+  padding: 11px 16px;
   margin-bottom: 16px;
-  background: var(--indigo-tint);
-  border: 1px solid var(--indigo-border);
-  border-radius: var(--radius-sm);
-  color: var(--indigo);
+  background: var(--mint-tint);
+  border: 1.5px solid var(--mint-border);
+  border-radius: 16px;
+  color: var(--mint);
   font-size: 13px;
 }
 
@@ -307,20 +305,31 @@ onMounted(loadDocs)
   padding: 4px 6px 24px;
 }
 
-.reader-code {
+.reader-head {
   text-align: center;
-  font-size: 12px;
-  color: var(--cinnabar);
-  letter-spacing: 0.06em;
+  background: var(--bg-warm);
+  border: 1.5px solid var(--border-caramel);
+  border-radius: 18px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.reader-code {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--coral);
+  background: var(--coral-tint);
+  border: 1px solid var(--coral-border);
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
   margin-bottom: 6px;
 }
 
 .reader-title {
-  text-align: center;
-  font-family: var(--font-serif);
-  font-size: 20px;
+  font-size: 19px;
+  font-weight: 800;
   margin: 0;
-  color: var(--ink-primary);
 }
 
 .reader-body {
@@ -328,9 +337,9 @@ onMounted(loadDocs)
   line-height: 1.9;
   font-size: 14px;
   color: var(--ink-primary);
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-caramel);
+  border-radius: 18px;
   padding: 18px 22px;
 }
 
@@ -341,10 +350,10 @@ onMounted(loadDocs)
 }
 
 .chunk-item {
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  padding: 12px 14px;
-  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-caramel);
+  border-radius: 16px;
+  padding: 13px 15px;
+  background: var(--bg-warm);
 }
 
 .chunk-meta {
@@ -357,7 +366,7 @@ onMounted(loadDocs)
 
 .chunk-chap {
   color: var(--ink-primary);
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .chunk-id {

@@ -1,98 +1,46 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-20T23:00:00+08:00",
-  "title": "Design System: GovPolicyRAG",
+  "generatedAt": "2026-12-20T23:25:00+08:00",
+  "title": "Design System: GovPolicyRAG (Soft Storybook & Tactile Pastel)",
   "extensions": {
     "colorMeta": {
-      "canvas-alabaster": {
+      "canvas-peach-cream": {
         "role": "neutral",
-        "displayName": "Archival Alabaster",
-        "canonical": "#f6f5f0",
-        "tonalRamp": ["#26241f", "#454239", "#696559", "#8e897b", "#b3aea0", "#d4d0c5", "#efece4", "#f6f5f0"]
+        "displayName": "Peach Cream Notebook",
+        "canonical": "#fcf3e6",
+        "tonalRamp": ["#4a3525", "#7a5b44", "#a8876d", "#cfb49c", "#e6d2bc", "#f3e5d3", "#faefe0", "#fcf3e6"]
       },
-      "imperial-indigo": {
+      "coral-terracotta": {
         "role": "primary",
-        "displayName": "Imperial Indigo",
-        "canonical": "#1b365d",
-        "tonalRamp": ["#0a1526", "#122645", "#1b365d", "#2c4d7a", "#486b99", "#7896bd", "#c5d4e8", "#ebf0f7"]
+        "displayName": "Terracotta Coral",
+        "canonical": "#df6a45",
+        "tonalRamp": ["#5c2211", "#8c371d", "#b84b2a", "#df6a45", "#ec8a69", "#f5b098", "#fbd5c7", "#ffede6"]
       },
-      "cinnabar-seal": {
+      "honey-butter": {
         "role": "secondary",
-        "displayName": "Cinnabar Seal",
-        "canonical": "#b42318",
-        "tonalRamp": ["#450c08", "#70150e", "#961c13", "#b42318", "#d4463b", "#e68077", "#f3c4bf", "#fdf1f0"]
+        "displayName": "Buttercream Honey",
+        "canonical": "#fce7ae",
+        "tonalRamp": ["#5e3b05", "#8a5a10", "#b87c1e", "#dfa137", "#f2c361", "#f8d889", "#fce7ae", "#fff7df"]
       },
-      "celadon-jade": {
+      "mint-matcha": {
         "role": "semantic",
-        "displayName": "Celadon Jade",
-        "canonical": "#0e6b54",
-        "tonalRamp": ["#062b22", "#0a4738", "#0e6b54", "#1b8a6f", "#40a88e", "#7ac7b3", "#b7dfd3", "#ecf7f3"]
-      },
-      "ochre-amber": {
-        "role": "semantic",
-        "displayName": "Ochre Amber",
-        "canonical": "#9a5b13",
-        "tonalRamp": ["#3d2306", "#663b0b", "#9a5b13", "#bf7824", "#d99848", "#e8bd82", "#eed3a7", "#fdf6ea"]
+        "displayName": "Mint Matcha",
+        "canonical": "#1f825a",
+        "tonalRamp": ["#0b3826", "#13593d", "#1f825a", "#38a378", "#65c29b", "#96dbc0", "#c9eee0", "#e5f6ec"]
       }
     },
-    "typographyMeta": {
-      "display": { "displayName": "Archival Display", "purpose": "Institutional login hero and formal red-header titles only." },
-      "heading": { "displayName": "Workhorse Heading", "purpose": "Topbar route titles and section headers." },
-      "body": { "displayName": "Compliance Body", "purpose": "Policy answers, summaries, and UI copy." },
-      "mono": { "displayName": "Audit Monospace", "purpose": "TraceId, DocCode, corpus version, and tabular metrics." }
-    },
     "shadows": [
-      { "name": "surface-rest", "value": "0 1px 2px rgba(17, 26, 38, 0.04)", "purpose": "Subtle resting separation on alabaster canvas." },
-      { "name": "surface-overlay", "value": "0 10px 28px -6px rgba(17, 26, 38, 0.12)", "purpose": "Dialogs, popovers, and drawers." }
+      { "name": "card-plush", "value": "0 8px 22px -8px rgba(173, 120, 72, 0.14), 0 2px 0 #efe0cc", "purpose": "Resting tactile stationery card." },
+      { "name": "card-lift", "value": "0 14px 28px -8px rgba(173, 120, 72, 0.22), 0 3px 0 #e3cbb0", "purpose": "Spring hover state on interactive cards." },
+      { "name": "pill-cushion", "value": "0 3px 0 #b84b2a, 0 6px 14px -4px rgba(223, 106, 69, 0.35)", "purpose": "Tactile 3D pill button press feedback." }
     ],
     "motion": [
-      { "name": "ease-operate", "value": "cubic-bezier(0.2, 0, 0, 1)", "purpose": "Fast 160ms state feedback on controls and navigation." }
-    ],
-    "breakpoints": [
-      { "name": "compact", "value": "1180px" },
-      { "name": "wide", "value": "1440px" }
+      { "name": "ease-spring", "value": "cubic-bezier(0.34, 1.56, 0.64, 1)", "purpose": "Silky, bouncy hover lift and tactile micro-interactions." },
+      { "name": "ease-silky", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Smooth page transitions, drawer slides, and tab glides." }
     ]
   },
-  "components": [
-    {
-      "name": "Primary Institutional Button",
-      "kind": "button",
-      "refersTo": "button-primary",
-      "description": "Authoritative primary action button in Imperial Indigo.",
-      "html": "<button class=\"ds-btn-primary\">发起合规问答</button>",
-      "css": ".ds-btn-primary{background:#1b365d;color:#ffffff;border:1px solid #1b365d;border-radius:6px;padding:8px 16px;font-size:13.5px;font-weight:500;cursor:pointer;transition:background .16s cubic-bezier(.2,0,0,1);}.ds-btn-primary:hover{background:#122645;}.ds-btn-primary:focus-visible{outline:2px solid #1b365d;outline-offset:2px;}"
-    },
-    {
-      "name": "Security Clearance Stamp",
-      "kind": "chip",
-      "refersTo": "seal-stamp-confidential",
-      "description": "Rectangular bordered security classification stamp.",
-      "html": "<span class=\"ds-stamp-secret\"><span class=\"ds-dot\"></span>机密 · CONFIDENTIAL</span>",
-      "css": ".ds-stamp-secret{display:inline-flex;align-items:center;gap:6px;background:#fdf1f0;color:#b42318;border:1px solid #f3c4bf;border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600;}.ds-dot{width:6px;height:6px;border-radius:50%;background:#b42318;}"
-    }
-  ],
   "narrative": {
-    "northStar": "朱印典册 · Archival Seal & Ledger",
-    "overview": "GovPolicyRAG adopts the tactile authority of a contemporary central-enterprise legal, policy, and audit dossier rather than a generic blue-gray SaaS dashboard.",
-    "keyCharacteristics": [
-      "Warm archival alabaster canvas (#F6F5F0) with pure paper surfaces (#FFFFFF) and recessed stone wells (#EFECE4).",
-      "Committed dark slate-ink shell (#111A26) anchored by an authored geometric Cinnabar Seal SVG emblem.",
-      "Signature red-header double-hairline on institutional manifests, full-text policy reader drawers, and compliance report sheets.",
-      "Strict icon discipline with consistent stroke SVGs and zero Unicode emoji in UI chrome.",
-      "Tabular numeric precision across every KPI, latency, token count, score, and audit table."
-    ],
-    "rules": [
-      { "name": "The Seal Scarcity Rule", "body": "Cinnabar Seal (#B42318) is strictly reserved for red-header institutional framing and critical compliance interventions.", "section": "colors" },
-      { "name": "The Full-Perimeter Rule", "body": "Status cards and callouts use full 1px tinted perimeter borders and leading badges—never thick one-sided left bars on rounded boxes.", "section": "colors" }
-    ],
-    "dos": [
-      "Do override Element Plus semantic CSS variables globally so every control inherits Imperial Indigo (#1B365D) and warm stone borders (#E5E1D8).",
-      "Do apply font-variant-numeric: tabular-nums to all KPIs, latencies, token totals, scores, and table numbers."
-    ],
-    "donts": [
-      "Don't use generic Element Plus bright blue (#409EFF / #2563EB) or blue-gradient hero banners.",
-      "Don't place thick one-sided left accent stripes (border-left: 4px) on rounded boxes or cards.",
-      "Don't use Unicode emojis as UI icons."
-    ]
+    "northStar": "奶油手账绘本 · Soft Storybook & Tactile Pastel",
+    "overview": "Warm sunlit peach-cream dotted stationery workbench with plush rounded cards, pastel mint/butter/peach/lavender wells, terracotta coral tactile pill buttons, and springy human-computer interaction physics."
   }
 }

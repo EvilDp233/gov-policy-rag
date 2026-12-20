@@ -9,7 +9,7 @@
           </p>
         </div>
         <div class="head-btns">
-          <el-button plain :loading="testing" @click="testConnection">测试模型连通性</el-button>
+          <el-button class="btn-butter" :loading="testing" @click="testConnection">测试模型连通性</el-button>
           <el-button type="primary" :loading="saving" @click="saveConfig">保存并立即生效</el-button>
         </div>
       </div>
@@ -19,7 +19,7 @@
         :type="testResult.ok ? 'success' : 'warning'"
         :title="`连通性检测 (${testResult.provider})：${testResult.message}`"
         show-icon
-        style="margin-bottom: 18px"
+        style="margin-bottom: 18px; border-radius: 14px"
       />
 
       <el-form :model="form" label-width="148px" style="max-width: 740px">
@@ -34,9 +34,9 @@
         <template v-if="form.llmProvider === 'openai_compat'">
           <el-form-item label="快捷厂商预设">
             <div class="preset-row">
-              <el-button size="small" plain @click="applyPreset('deepseek')">DeepSeek</el-button>
-              <el-button size="small" plain @click="applyPreset('qwen')">通义千问 (DashScope)</el-button>
-              <el-button size="small" plain @click="applyPreset('gemini')">Gemini OpenAI 兼容</el-button>
+              <el-button size="small" class="btn-butter" @click="applyPreset('deepseek')">DeepSeek</el-button>
+              <el-button size="small" @click="applyPreset('qwen')">通义千问 (DashScope)</el-button>
+              <el-button size="small" @click="applyPreset('gemini')">Gemini OpenAI 兼容</el-button>
             </div>
           </el-form-item>
           <el-form-item label="API Base URL">
@@ -64,7 +64,7 @@
           </el-form-item>
         </template>
 
-        <el-divider />
+        <el-divider border-style="dashed" />
 
         <el-form-item label="默认思考深度档位">
           <el-radio-group v-model="form.defaultThinkingLevel">
@@ -81,7 +81,7 @@
         <el-form-item label="合规拒答置信度阈值">
           <div class="slider-row">
             <el-slider v-model="form.refusalThreshold" :min="0.15" :max="0.75" :step="0.01" style="flex: 1" />
-            <span class="threshold-badge mono num">{{ (form.refusalThreshold * 100).toFixed(0) }}%</span>
+            <span class="threshold-pill mono num">{{ (form.refusalThreshold * 100).toFixed(0) }}%</span>
           </div>
           <div class="field-hint">
             推荐值 <strong>45%</strong>：低于该置信度的查询将被强制拒答，防止跨密级越权或库外问题诱发大模型幻觉。
@@ -193,14 +193,14 @@ onMounted(loadConfig)
   gap: 16px;
   padding-bottom: 18px;
   margin-bottom: 20px;
-  border-bottom: 1px solid var(--border-hairline);
+  border-bottom: 1.5px dashed var(--border-caramel);
   flex-wrap: wrap;
 }
 
 .cfg-head h3 {
   margin: 0 0 6px;
-  font-size: 16px;
-  color: var(--ink-primary);
+  font-size: 16.5px;
+  font-weight: 800;
 }
 
 .cfg-sub {
@@ -227,22 +227,22 @@ onMounted(loadConfig)
   gap: 16px;
 }
 
-.threshold-badge {
-  min-width: 52px;
+.threshold-pill {
+  min-width: 56px;
   text-align: center;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 13px;
-  color: var(--indigo);
-  background: var(--indigo-tint);
-  border: 1px solid var(--indigo-border);
-  border-radius: var(--radius-xs);
-  padding: 3px 8px;
+  color: var(--coral);
+  background: var(--coral-tint);
+  border: 1.5px solid var(--coral-border);
+  border-radius: var(--radius-pill);
+  padding: 4px 10px;
 }
 
 .field-hint {
   font-size: 12px;
   color: var(--ink-muted);
   margin-top: 6px;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 </style>

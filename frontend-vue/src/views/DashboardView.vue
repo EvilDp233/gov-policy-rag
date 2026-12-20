@@ -1,130 +1,188 @@
 <template>
   <div class="dash-page" v-loading="loading">
-    <!-- 顶部政企典章工作台抬头（红头双线 + 权限视角声明 + 高频入口） -->
-    <section class="gov-card exec-header">
-      <div class="red-header-rule"></div>
-      <div class="exec-body">
-        <div class="exec-copy">
-          <div class="exec-title-row">
-            <h2>合规审稽总览 · {{ auth.user?.displayName }}</h2>
-            <span class="scope-pill" :class="overview?.scope === 'GLOBAL' ? 'scope-global' : 'scope-personal'">
-              {{ overview?.scope === 'GLOBAL' ? '全局风控与审计视角' : '个人授权隔离视角' }}
-            </span>
+    <!-- 顶部绘本工作台标题栏 + 右侧暖金胶囊状态条 -->
+    <section class="story-header">
+      <div class="header-left">
+        <BrandSeal :size="48" />
+        <div>
+          <div class="header-title-row">
+            <h2>合规审稽工作台 · {{ auth.user?.displayName }}</h2>
+            <svg class="sparkle-star" viewBox="0 0 24 24" fill="#F2B93B" aria-hidden="true">
+              <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
+            </svg>
           </div>
-          <p class="exec-sub">
-            生效安全策略：<strong>数据库层 RBAC Pre-Filtering 硬过滤</strong> · <strong>5 类 PII 双端自动脱敏</strong> · <strong>TraceId 全链路留痕</strong>
+          <p class="header-sub">
+            {{ overview?.scope === 'GLOBAL' ? '全局风控与审计视角' : '个人密级隔离视角' }} · Pre-Filtering 硬过滤、PII 双端脱敏与 TraceId 留痕已全部开启
           </p>
         </div>
-        <div class="exec-actions">
-          <el-button type="primary" @click="router.push('/chat')">发起合规问答</el-button>
-          <el-button @click="router.push('/review')">合同合规审查</el-button>
-          <el-button @click="router.push('/documents')">浏览授权制度</el-button>
-          <el-button v-if="auth.isAdmin" plain @click="router.push('/evaluation')">离线评测看板</el-button>
+      </div>
+
+      <div class="header-status-box">
+        <div class="status-pill">
+          <svg class="star-mini" viewBox="0 0 24 24" fill="#E89A2D" aria-hidden="true">
+            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+          </svg>
+          <span class="num">4 / 4 防护就绪</span>
+        </div>
+        <div class="segment-bars" aria-hidden="true">
+          <span class="seg seg-1"></span>
+          <span class="seg seg-2"></span>
+          <span class="seg seg-3"></span>
+          <span class="seg seg-4"></span>
+          <span class="seg seg-5"></span>
         </div>
       </div>
     </section>
 
-    <!-- 统一细线分隔指标带（打破传统零散卡片网格） -->
-    <section class="gov-card telemetry-band">
-      <div class="metric-cell">
-        <div class="metric-head">
-          <span class="metric-label">当前授权有效制度</span>
-          <span class="metric-tag mono">RBAC</span>
+    <!-- ① 走完核心合规卡片组（复刻绘本手账卡片：薄荷内嵌预览窗 + 彩色小标签 + 弹簧悬浮） -->
+    <section class="section-wrap">
+      <div class="section-heading">
+        <div class="sec-left">
+          <span class="step-num">1</span>
+          <span>核心合规状态与快捷入口</span>
         </div>
-        <div class="metric-val num">
-          {{ kpis.visibleDocCount }}<span class="metric-unit"> / {{ kpis.totalDocCount }} 份</span>
-        </div>
-        <div class="metric-foot num">可检索条款切片 {{ kpis.visibleChunkCount }} 条</div>
+        <span class="sec-hint">点击任意卡片直达对应工作区</span>
       </div>
 
-      <div class="metric-cell">
-        <div class="metric-head">
-          <span class="metric-label">{{ overview?.scope === 'GLOBAL' ? '平台累计合规问答' : '我的累计合规问答' }}</span>
-          <span class="metric-tag mono">AUDIT</span>
-        </div>
-        <div class="metric-val num">
-          {{ kpis.totalQueries }}<span class="metric-unit"> 次</span>
-        </div>
-        <div class="metric-foot num">平均耗时 {{ kpis.avgLatencyMs }} ms · 消耗 {{ kpis.totalTokens || 0 }} tok</div>
-      </div>
+      <div class="story-card-grid">
+        <article class="gov-card flow-card" @click="router.push('/documents')">
+          <div class="fc-top">
+            <span class="check-circle">✓</span>
+            <span class="fc-state"><span class="state-dot"></span>授权在线</span>
+          </div>
+          <h3 class="fc-title">制度知识库</h3>
+          <span class="fc-tag tag-butter">查哪些制度</span>
+          <div class="fc-well well-mint">
+            <div class="well-big num">{{ kpis.visibleDocCount }} / {{ kpis.totalDocCount }} 份</div>
+            <div class="well-desc num">已就绪条款切片 {{ kpis.visibleChunkCount }} 条，严格按密级过滤</div>
+          </div>
+          <div class="fc-foot">
+            <span class="fc-meta">RBAC 硬隔离</span>
+            <span class="fc-link link-coral">浏览制度 →</span>
+          </div>
+        </article>
 
-      <div class="metric-cell">
-        <div class="metric-head">
-          <span class="metric-label">DLP 脱敏与越权拦截</span>
-          <span class="metric-tag mono">GUARD</span>
-        </div>
-        <div class="metric-val num">
-          <span class="tone-ochre">{{ kpis.desensitizedCount }}</span><span class="metric-unit"> 脱敏</span>
-          <span class="metric-dot">·</span>
-          <span class="tone-cinnabar">{{ kpis.refusedCount }}</span><span class="metric-unit"> 拦截</span>
-        </div>
-        <div class="metric-foot">敏感明文零出域 · 防幻觉门控在线</div>
-      </div>
+        <article class="gov-card flow-card" @click="router.push('/chat')">
+          <div class="fc-top">
+            <span class="check-circle">✓</span>
+            <span class="fc-state"><span class="state-dot"></span>流式就绪</span>
+          </div>
+          <h3 class="fc-title">合规智能问答</h3>
+          <span class="fc-tag tag-peach">问条款溯源</span>
+          <div class="fc-well well-mint">
+            <div class="well-big num">{{ kpis.totalQueries }} 次问答</div>
+            <div class="well-desc num">平均耗时 {{ kpis.avgLatencyMs }} ms · 累计 {{ kpis.totalTokens || 0 }} tok</div>
+          </div>
+          <div class="fc-foot">
+            <span class="fc-meta">SSE 思考流</span>
+            <span class="fc-link link-coral">发起提问 →</span>
+          </div>
+        </article>
 
-      <div class="metric-cell">
-        <div class="metric-head">
-          <span class="metric-label">问答质量反馈闭环</span>
-          <span class="metric-tag mono">RLHF</span>
-        </div>
-        <div class="metric-val num feedback-val">
-          <span class="fb-pair tone-jade">
-            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>
-            {{ kpis.feedbackUp }}
-          </span>
-          <span class="metric-unit">/</span>
-          <span class="fb-pair tone-cinnabar">
-            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>
-            {{ kpis.feedbackDown }}
-          </span>
-        </div>
-        <div class="metric-foot">纠错反馈同步沉淀至安全审计台账</div>
+        <article class="gov-card flow-card" @click="router.push('/review')">
+          <div class="fc-top">
+            <span class="check-circle">✓</span>
+            <span class="fc-state"><span class="state-dot"></span>双引擎护航</span>
+          </div>
+          <h3 class="fc-title">脱敏与风控拦截</h3>
+          <span class="fc-tag tag-mint">防泄露防幻觉</span>
+          <div class="fc-well well-mint">
+            <div class="well-big num">{{ kpis.desensitizedCount }} 脱敏 · {{ kpis.refusedCount }} 拦截</div>
+            <div class="well-desc">5 类个人敏感明文零出域，支持合同红线双引擎排雷</div>
+          </div>
+          <div class="fc-foot">
+            <span class="fc-meta">DLP + 合同审查</span>
+            <span class="fc-link link-mint">审查合同 →</span>
+          </div>
+        </article>
+
+        <article class="gov-card flow-card" @click="router.push(auth.isAdmin ? '/audit' : '/chat')">
+          <div class="fc-top">
+            <span class="check-circle">✓</span>
+            <span class="fc-state"><span class="state-dot"></span>闭环沉淀</span>
+          </div>
+          <h3 class="fc-title">质量复核闭环</h3>
+          <span class="fc-tag tag-lavender">持续优化</span>
+          <div class="fc-well well-mint">
+            <div class="well-big num">{{ kpis.feedbackUp }} 准确 / {{ kpis.feedbackDown }} 纠错</div>
+            <div class="well-desc">每条问答支持一键点踩备注，自动沉淀至安全审计台账</div>
+          </div>
+          <div class="fc-foot">
+            <span class="fc-meta">RLHF 反馈</span>
+            <span class="fc-link link-lavender">{{ auth.isAdmin ? '查审计账 →' : '去体验 →' }}</span>
+          </div>
+        </article>
       </div>
     </section>
 
-    <!-- RBAC 权限隔离缓存与 FinOps 慢查询治理条（全周细边框 + 淡青玉底色，无单侧粗竖条） -->
-    <section class="finops-strip">
-      <div class="finops-main">
-        <div class="finops-title-row">
-          <span class="finops-badge">
-            <svg class="ui-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            FinOps 权限隔离缓存
-          </span>
-          <span class="finops-ver mono">语料快照 v{{ cacheStats.corpusVersion }}</span>
-          <span class="finops-desc">键值绑定 角色×部门×密级×语料版本，制度变更 O(1) 全局失效</span>
+    <!-- ② FinOps 权限隔离缓存与慢查询操作条（复刻截图“✦ 模板与数据”条） -->
+    <section class="gov-card finops-panel">
+      <div class="fp-top">
+        <div class="fp-title">
+          <svg class="diamond-star" viewBox="0 0 24 24" fill="#DF6A45" aria-hidden="true">
+            <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
+          </svg>
+          <span>FinOps 权限隔离缓存与慢查询可观测性</span>
         </div>
-        <div class="finops-metrics num">
-          <span>命中率 <strong>{{ cacheStats.hitRatePct }}%</strong>（{{ cacheStats.hits }} 命中 / {{ cacheStats.misses }} 穿透）</span>
-          <span class="finops-sep" aria-hidden="true"></span>
-          <span>活跃缓存键 <strong>{{ cacheStats.activeEntries }}</strong> 条</span>
-          <span class="finops-sep" aria-hidden="true"></span>
-          <span>累计省流 <strong>{{ cacheStats.savedTokens }} tok</strong>（≈ ¥{{ Number(cacheStats.savedCostCny || 0).toFixed(4) }}）</span>
-          <span class="finops-sep" aria-hidden="true"></span>
-          <span>慢查询告警（≥3.5s）<strong :class="{ 'tone-cinnabar': (kpis.slowQueryCount || 0) > 0 }">{{ kpis.slowQueryCount || 0 }} 次</strong></span>
+        <span class="fp-ver mono">语料快照 v{{ cacheStats.corpusVersion }} · TTL 15min</span>
+      </div>
+
+      <div class="fp-mid">
+        <div class="fp-actions-left">
+          <el-button type="primary" size="small" @click="router.push('/chat')">发起合规问答</el-button>
+          <el-button size="small" class="btn-butter" @click="router.push('/review')">合同合规排雷</el-button>
+          <el-button v-if="auth.isAdmin" size="small" @click="router.push('/evaluation')">运行 30 条评测</el-button>
+        </div>
+
+        <div class="fp-actions-right">
+          <span class="stat-badge badge-mint num">命中率 {{ cacheStats.hitRatePct }}%</span>
+          <span class="stat-badge badge-butter num">省流 {{ cacheStats.savedTokens }} tok</span>
+          <span class="stat-badge num" :class="(kpis.slowQueryCount || 0) > 0 ? 'badge-rose' : 'badge-sky'">
+            慢查询 {{ kpis.slowQueryCount || 0 }} 次
+          </span>
+          <el-button
+            v-if="auth.isAdmin"
+            size="small"
+            plain
+            type="danger"
+            :loading="clearingCache"
+            @click="handleClearCache"
+          >
+            清空缓存
+          </el-button>
         </div>
       </div>
-      <div v-if="auth.isAdmin" class="finops-actions">
-        <el-button size="small" :loading="clearingCache" @click="handleClearCache">
-          清空缓存 (v{{ cacheStats.corpusVersion }} → v{{ (cacheStats.corpusVersion || 1) + 1 }})
-        </el-button>
+
+      <p class="fp-note">
+        缓存键强制绑定 角色 × 部门 × 密级 × 语料版本，杜绝跨密级串缓存；制度变更或模型切换时 O(1) 全局失效。
+      </p>
+
+      <div class="fp-progress-row">
+        <div class="honey-progress-track">
+          <div class="honey-progress-fill" :style="{ width: `${Math.max(12, Math.min(100, cacheStats.hitRatePct || 0))}%` }"></div>
+        </div>
+        <span class="fp-progress-txt num">
+          {{ cacheStats.hits }} 命中 / {{ cacheStats.misses }} 穿透 · 节约 ≈ ¥{{ Number(cacheStats.savedCostCny || 0).toFixed(4) }} · 活跃键 {{ cacheStats.activeEntries }}
+        </span>
       </div>
     </section>
 
-    <!-- 趋势与密级分布图表区 -->
+    <!-- ③ 柔和粉彩趋势图表区 -->
     <section class="chart-grid">
       <div class="gov-card chart-box">
-        <div ref="trendChartEl" style="width: 100%; height: 276px"></div>
+        <div ref="trendChartEl" style="width: 100%; height: 274px"></div>
       </div>
       <div class="gov-card chart-box">
-        <div ref="pieChartEl" style="width: 100%; height: 276px"></div>
+        <div ref="pieChartEl" style="width: 100%; height: 274px"></div>
       </div>
     </section>
 
-    <!-- 底部两列：授权制度目录与最近合规会话（细线列表，拒绝卡片嵌套卡片） -->
+    <!-- ④ 底部授权制度速览与最近合规会话 -->
     <section class="bottom-grid">
       <div class="gov-card ledger-card">
         <div class="card-head">
-          <h3>当前权限可查阅制度（<span class="num">{{ visibleDocs.length }}</span> 份）</h3>
-          <el-button link type="primary" @click="router.push('/documents')">查看全部制度</el-button>
+          <h3>当前可查阅制度（<span class="num">{{ visibleDocs.length }}</span> 份）</h3>
+          <el-button link type="primary" @click="router.push('/documents')">查看全部 →</el-button>
         </div>
         <div class="ledger-rows">
           <div v-for="d in visibleDocs" :key="d.id" class="ledger-row" @click="router.push('/documents')">
@@ -134,7 +192,7 @@
                 <span class="mono">{{ d.docCode }}</span> · {{ d.departmentLabel }} · <span class="num">{{ d.chunkCount }}</span> 条切片
               </div>
             </div>
-            <span class="mini-stamp mono" :class="`security-badge-${d.securityLevel}`">
+            <span class="mini-pill mono" :class="`security-badge-${d.securityLevel}`">
               {{ d.securityCode }}
             </span>
           </div>
@@ -144,10 +202,10 @@
       <div class="gov-card ledger-card">
         <div class="card-head">
           <h3>最近合规问答会话</h3>
-          <el-button link type="primary" @click="router.push('/chat')">进入对话台</el-button>
+          <el-button link type="primary" @click="router.push('/chat')">进入对话台 →</el-button>
         </div>
         <div v-if="recentSessions.length === 0" class="empty-tip">
-          暂无历史会话，点击上方“发起合规问答”开始首次检索与多轮追问。
+          还没有历史会话呢，点击上方“发起合规问答”开启第一次合规探索吧！
         </div>
         <div v-else class="ledger-rows">
           <div
@@ -170,6 +228,7 @@ import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import * as echarts from 'echarts'
 import { ElMessage } from 'element-plus'
+import BrandSeal from '@/components/BrandSeal.vue'
 import { cacheApi, dashboardApi } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 
@@ -247,44 +306,49 @@ async function renderCharts() {
     trendChart.setOption({
       title: {
         text: '近 7 日合规问答与拦截趋势',
-        textStyle: { fontSize: 14, fontWeight: 600, color: '#141d29' }
+        textStyle: { fontSize: 14.5, fontWeight: 700, color: '#3d2c22' }
       },
       tooltip: {
         trigger: 'axis',
-        backgroundColor: '#111a26',
-        borderColor: '#111a26',
-        textStyle: { color: '#f6f5f0', fontSize: 12 }
+        backgroundColor: '#3d2c22',
+        borderColor: '#3d2c22',
+        textStyle: { color: '#fffdf9', fontSize: 12 }
       },
-      legend: { right: 0, top: 2, textStyle: { color: '#475262', fontSize: 12 } },
+      legend: { right: 0, top: 2, textStyle: { color: '#7a6355', fontSize: 12 } },
       grid: { left: 38, right: 16, bottom: 28, top: 48 },
       xAxis: {
         type: 'category',
         data: t.dates,
-        axisLine: { lineStyle: { color: '#e5e1d8' } },
-        axisLabel: { color: '#6c7684', fontSize: 11.5 }
+        axisLine: { lineStyle: { color: '#efe0cc' } },
+        axisLabel: { color: '#8c7364', fontSize: 11.5 }
       },
       yAxis: {
         type: 'value',
         minInterval: 1,
-        splitLine: { lineStyle: { color: '#efece4' } },
-        axisLabel: { color: '#6c7684', fontSize: 11.5 }
+        splitLine: { lineStyle: { color: '#f5eadb', type: 'dashed' } },
+        axisLabel: { color: '#8c7364', fontSize: 11.5 }
       },
       series: [
         {
           name: '总问答量',
           type: 'line',
-          smooth: 0.25,
-          symbolSize: 6,
-          lineStyle: { width: 2.2, color: '#1b365d' },
-          areaStyle: { color: 'rgba(27, 54, 93, 0.09)' },
-          itemStyle: { color: '#1b365d' },
+          smooth: 0.38,
+          symbolSize: 7,
+          lineStyle: { width: 2.8, color: '#df6a45' },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: 'rgba(223, 106, 69, 0.24)' },
+              { offset: 1, color: 'rgba(252, 231, 174, 0.03)' }
+            ])
+          },
+          itemStyle: { color: '#df6a45', borderWidth: 2, borderColor: '#fffdf9' },
           data: t.total
         },
         {
           name: '合规拒答 / 拦截',
           type: 'bar',
           barMaxWidth: 18,
-          itemStyle: { color: '#b42318', borderRadius: [3, 3, 0, 0] },
+          itemStyle: { color: '#f0b865', borderRadius: [8, 8, 2, 2] },
           data: t.refused
         }
       ]
@@ -299,7 +363,7 @@ async function renderCharts() {
       title: [
         {
           text: '当前授权制度密级结构',
-          textStyle: { fontSize: 14, fontWeight: 600, color: '#141d29' }
+          textStyle: { fontSize: 14.5, fontWeight: 700, color: '#3d2c22' }
         },
         {
           text: `${totalDocs}`,
@@ -307,15 +371,15 @@ async function renderCharts() {
           left: '25%',
           top: '44%',
           textAlign: 'center',
-          textStyle: { fontSize: 22, fontWeight: 700, color: '#141d29' },
-          subtextStyle: { fontSize: 11, color: '#6c7684' }
+          textStyle: { fontSize: 23, fontWeight: 800, color: '#3d2c22' },
+          subtextStyle: { fontSize: 11, color: '#8c7364' }
         }
       ],
       tooltip: {
         trigger: 'item',
-        backgroundColor: '#111a26',
-        borderColor: '#111a26',
-        textStyle: { color: '#f6f5f0', fontSize: 12 },
+        backgroundColor: '#3d2c22',
+        borderColor: '#3d2c22',
+        textStyle: { color: '#fffdf9', fontSize: 12 },
         formatter: '{b}：{c} 份 ({d}%)'
       },
       legend: {
@@ -323,9 +387,10 @@ async function renderCharts() {
         right: 6,
         top: 'middle',
         itemGap: 14,
-        itemWidth: 10,
-        itemHeight: 10,
-        textStyle: { color: '#374151', fontSize: 12 },
+        itemWidth: 11,
+        itemHeight: 11,
+        icon: 'circle',
+        textStyle: { color: '#5c4639', fontSize: 12 },
         formatter: (name: string) => `${name}  ${countMap.get(name) ?? 0} 份`
       },
       series: [
@@ -333,14 +398,11 @@ async function renderCharts() {
           type: 'pie',
           radius: ['44%', '62%'],
           center: ['26%', '54%'],
-          itemStyle: { borderRadius: 4, borderColor: '#ffffff', borderWidth: 2 },
+          itemStyle: { borderRadius: 8, borderColor: '#fffdf9', borderWidth: 3 },
           label: { show: false },
           labelLine: { show: false },
-          emphasis: {
-            scale: true,
-            scaleSize: 4
-          },
-          color: ['#0e6b54', '#1b365d', '#b42318'],
+          emphasis: { scale: true, scaleSize: 5 },
+          color: ['#2ea376', '#f2a950', '#df6a45'],
           data: dist
         }
       ]
@@ -364,223 +426,347 @@ onBeforeUnmount(() => {
 .dash-page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
-.exec-header {
-  overflow: hidden;
-}
-
-.exec-body {
-  padding: 18px 22px;
+.story-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
+  padding: 2px 4px;
 }
 
-.exec-title-row {
+.header-left {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 14px;
 }
 
-.exec-title-row h2 {
-  font-family: var(--font-serif);
-  font-size: 20px;
-  font-weight: 700;
+.header-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.header-title-row h2 {
+  font-size: 22px;
+  font-weight: 800;
   margin: 0;
   color: var(--ink-primary);
-  letter-spacing: 0.01em;
 }
 
-.scope-pill {
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 2px 9px;
-  border-radius: var(--radius-xs);
+.sparkle-star {
+  width: 18px;
+  height: 18px;
 }
 
-.scope-global {
-  background: var(--indigo-tint);
-  color: var(--indigo);
-  border: 1px solid var(--indigo-border);
-}
-
-.scope-personal {
-  background: var(--bg-recessed);
-  color: var(--ink-secondary);
-  border: 1px solid var(--border-strong);
-}
-
-.exec-sub {
-  margin: 7px 0 0;
+.header-sub {
+  margin: 4px 0 0;
   font-size: 13px;
   color: var(--ink-secondary);
 }
 
-.exec-sub strong {
-  color: var(--ink-primary);
-  font-weight: 600;
-}
-
-.exec-actions {
+.header-status-box {
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+}
+
+.status-pill {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-caramel);
+  border-radius: var(--radius-pill);
+  padding: 5px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  box-shadow: 0 3px 10px rgba(173, 120, 72, 0.1);
 }
 
-/* Unified Hairline Metric Telemetry Band */
-.telemetry-band {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+.star-mini {
+  width: 14px;
+  height: 14px;
 }
 
-.metric-cell {
-  padding: 18px 20px;
-  border-right: 1px solid var(--border-hairline);
+.segment-bars {
+  display: flex;
+  gap: 5px;
+  padding-right: 4px;
 }
 
-.metric-cell:last-child {
-  border-right: none;
+.seg {
+  width: 24px;
+  height: 6px;
+  border-radius: 999px;
 }
 
-.metric-head {
+.seg-1 { background: #f5cd6d; }
+.seg-2 { background: #f2b55c; }
+.seg-3 { background: #ee9d51; }
+.seg-4 { background: #e7834a; }
+.seg-5 { background: #df6a45; }
+
+.section-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.section-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  padding: 0 4px;
+}
+
+.sec-left {
+  display: flex;
+  align-items: center;
   gap: 8px;
-}
-
-.metric-label {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--ink-secondary);
-}
-
-.metric-tag {
-  font-size: 10.5px;
-  color: var(--ink-muted);
-  background: var(--bg-recessed);
-  padding: 1px 6px;
-  border-radius: var(--radius-xs);
-}
-
-.metric-val {
-  font-size: 26px;
+  font-size: 14.5px;
   font-weight: 700;
-  margin: 10px 0 6px;
   color: var(--ink-primary);
-  line-height: 1.15;
 }
 
-.metric-unit {
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--ink-muted);
+.step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--coral-tint);
+  border: 1.5px solid var(--coral-border);
+  color: var(--coral);
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.metric-dot {
-  margin: 0 6px;
-  color: var(--border-strong);
-}
-
-.metric-foot {
+.sec-hint {
   font-size: 12px;
   color: var(--ink-muted);
 }
 
-.feedback-val {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* 4-Card Storybook Grid (Matching Screenshot Anatomy) */
+.story-card-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
 }
 
-.fb-pair {
+.flow-card {
+  padding: 16px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.flow-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--border-toasted);
+}
+
+.flow-card:active {
+  transform: translateY(-1px) scale(0.99);
+}
+
+.fc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.check-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--mint-tint);
+  border: 1.5px solid var(--mint-border);
+  color: var(--mint);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fc-state {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--mint);
 }
 
-.tone-jade {
-  color: var(--jade);
+.state-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #27a472;
 }
 
-.tone-ochre {
-  color: var(--ochre);
+.fc-title {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink-primary);
 }
 
-.tone-cinnabar {
-  color: var(--cinnabar);
+.fc-tag {
+  align-self: flex-start;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
 }
 
-/* Full-Perimeter FinOps Cache Strip */
-.finops-strip {
-  background: var(--jade-tint);
-  border: 1px solid var(--jade-border);
-  border-radius: var(--radius-md);
-  padding: 13px 18px;
+.tag-butter { background: var(--butter); color: var(--butter-ink); }
+.tag-peach { background: var(--peach-tint); color: var(--peach); }
+.tag-mint { background: var(--mint-tint); color: var(--mint); }
+.tag-lavender { background: var(--lavender-tint); color: var(--lavender); }
+
+.fc-well {
+  border-radius: 14px;
+  padding: 12px 13px;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.well-mint {
+  background: var(--mint-tint);
+  border: 1px solid var(--mint-border);
+}
+
+.well-big {
+  font-size: 18px;
+  font-weight: 800;
+  color: #185e41;
+}
+
+.well-desc {
+  font-size: 12px;
+  color: #2f6d52;
+  line-height: 1.5;
+}
+
+.fc-foot {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  padding-top: 4px;
+  font-size: 12px;
+}
+
+.fc-meta {
+  color: var(--ink-muted);
+}
+
+.fc-link {
+  font-weight: 700;
+}
+
+.link-coral { color: var(--coral); }
+.link-mint { color: var(--mint); }
+.link-lavender { color: var(--lavender); }
+
+/* Middle FinOps Panel (Echoing Screenshot "✦ 模板与数据") */
+.finops-panel {
+  padding: 18px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fp-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fp-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.diamond-star {
+  width: 15px;
+  height: 15px;
+}
+
+.fp-ver {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.fp-mid {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.fp-actions-left,
+.fp-actions-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stat-badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid;
+}
+
+.badge-mint { background: var(--mint-tint); border-color: var(--mint-border); color: var(--mint); }
+.badge-butter { background: var(--butter-tint); border-color: var(--butter-border); color: var(--butter-ink); }
+.badge-sky { background: var(--sky-tint); border-color: var(--sky-border); color: var(--sky); }
+.badge-rose { background: var(--rose-tint); border-color: var(--rose-border); color: var(--rose); }
+
+.fp-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.fp-progress-row {
+  display: flex;
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
 }
 
-.finops-title-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+.fp-progress-row .honey-progress-track {
+  flex: 1;
+  min-width: 180px;
 }
 
-.finops-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.fp-progress-txt {
   font-size: 12px;
-  font-weight: 600;
-  color: #ffffff;
-  background: var(--jade);
-  padding: 2px 9px;
-  border-radius: var(--radius-xs);
-}
-
-.finops-ver {
-  font-size: 11.5px;
-  color: var(--jade);
-  background: #ffffff;
-  border: 1px solid var(--jade-border);
-  padding: 1px 7px;
-  border-radius: var(--radius-xs);
-}
-
-.finops-desc {
-  font-size: 12.5px;
-  color: #2b5c4f;
-}
-
-.finops-metrics {
-  margin-top: 8px;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  font-size: 12.8px;
-  color: #1f453b;
-}
-
-.finops-metrics strong {
-  color: var(--ink-primary);
-}
-
-.finops-sep {
-  width: 1px;
-  height: 12px;
-  background: var(--jade-border);
+  color: var(--ink-secondary);
+  white-space: nowrap;
 }
 
 .chart-grid {
@@ -590,7 +776,7 @@ onBeforeUnmount(() => {
 }
 
 .chart-box {
-  padding: 16px 18px;
+  padding: 18px 20px;
 }
 
 .bottom-grid {
@@ -600,7 +786,7 @@ onBeforeUnmount(() => {
 }
 
 .ledger-card {
-  padding: 16px 20px 10px;
+  padding: 18px 20px 14px;
 }
 
 .card-head {
@@ -608,19 +794,20 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--border-hairline);
+  margin-bottom: 6px;
+  border-bottom: 1.5px dashed var(--border-caramel);
 }
 
 .card-head h3 {
   margin: 0;
-  font-size: 14.5px;
-  font-weight: 600;
-  color: var(--ink-primary);
+  font-size: 15px;
+  font-weight: 800;
 }
 
 .ledger-rows {
   display: flex;
   flex-direction: column;
+  gap: 6px;
 }
 
 .ledger-row {
@@ -628,23 +815,22 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding: 11px 6px;
-  border-bottom: 1px solid var(--border-hairline);
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1.5px solid transparent;
   cursor: pointer;
-  transition: background-color 140ms var(--ease-operate);
-}
-
-.ledger-row:last-child {
-  border-bottom: none;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 180ms var(--ease-spring);
 }
 
 .ledger-row:hover {
-  background: var(--bg-subtle);
+  background: var(--bg-warm);
+  border-color: var(--border-caramel);
+  transform: translateX(3px);
 }
 
 .row-title {
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink-primary);
 }
 
@@ -660,9 +846,9 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-.mini-stamp {
+.mini-pill {
   font-size: 11px;
-  padding: 2px 7px;
+  padding: 2px 10px;
   flex-shrink: 0;
 }
 
@@ -673,16 +859,9 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 
-@media (max-width: 1180px) {
-  .telemetry-band {
+@media (max-width: 1200px) {
+  .story-card-grid {
     grid-template-columns: repeat(2, 1fr);
-  }
-  .metric-cell:nth-child(2) {
-    border-right: none;
-  }
-  .metric-cell:nth-child(1),
-  .metric-cell:nth-child(2) {
-    border-bottom: 1px solid var(--border-hairline);
   }
   .chart-grid,
   .bottom-grid {

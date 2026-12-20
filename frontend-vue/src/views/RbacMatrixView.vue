@@ -1,6 +1,5 @@
 <template>
   <div class="rbac-page" v-loading="loading">
-    <!-- 实时「用户 × 制度」三维访问权限矩阵 -->
     <div class="gov-card section-card">
       <div class="sec-head">
         <div>
@@ -9,7 +8,7 @@
             下沉判定公式：<code class="md-code">ACTIVE &amp;&amp; doc.securityLevel &lt;= user.clearanceLevel &amp;&amp; (ADMIN || doc.dept == ALL || doc.dept == user.dept)</code>
           </p>
         </div>
-        <el-button type="primary" @click="createVisible = true">新增用户账号</el-button>
+        <el-button type="primary" @click="createVisible = true">+ 新增用户账号</el-button>
       </div>
 
       <el-table :data="matrixRows" border stripe size="small">
@@ -19,7 +18,7 @@
           </template>
         </el-table-column>
         <el-table-column prop="displayName" label="姓名" width="150" fixed />
-        <el-table-column label="角色 / 部门 / 密级" width="248" fixed>
+        <el-table-column label="角色 / 部门 / 密级" width="252" fixed>
           <template #default="{ row }">
             <div class="perm-inline">
               <el-tag size="small" effect="plain">{{ row.role }}</el-tag>
@@ -43,12 +42,12 @@
             </div>
           </template>
           <template #default="{ row }">
-            <span v-if="row.access?.[String(doc.id)]?.allowed" class="perm-cell perm-allow">
-              <svg class="ui-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span v-if="row.access?.[String(doc.id)]?.allowed" class="perm-pill perm-allow">
+              <svg class="ui-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
               允许检索
             </span>
-            <span v-else class="perm-cell perm-deny">
-              <svg class="ui-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <span v-else class="perm-pill perm-deny">
+              <svg class="ui-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               {{ row.access?.[String(doc.id)]?.reason || '拒绝' }}
             </span>
           </template>
@@ -62,7 +61,6 @@
       </el-table>
     </div>
 
-    <!-- 新增用户弹窗 -->
     <el-dialog v-model="createVisible" title="新增系统用户（自定义角色与密级）" width="460px">
       <el-form :model="createForm" label-width="90px">
         <el-form-item label="登录账号" required>
@@ -103,7 +101,6 @@
       </template>
     </el-dialog>
 
-    <!-- 调整用户权限弹窗 -->
     <el-dialog v-model="editVisible" :title="`动态调整权限 · ${editForm.username}`" width="440px">
       <el-form :model="editForm" label-width="90px">
         <el-form-item label="角色">
@@ -234,7 +231,7 @@ onMounted(loadMatrix)
 .sec-head h3 {
   margin: 0 0 6px;
   font-size: 16px;
-  color: var(--ink-primary);
+  font-weight: 800;
 }
 
 .sec-sub {
@@ -255,30 +252,30 @@ onMounted(loadMatrix)
 
 .col-doc-sub {
   font-size: 11px;
-  font-weight: 400;
+  font-weight: 500;
   color: var(--ink-muted);
 }
 
-.perm-cell {
+.perm-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 11.5px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: var(--radius-xs);
-  border: 1px solid;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid;
 }
 
 .perm-allow {
-  background: var(--jade-tint);
-  border-color: var(--jade-border);
-  color: var(--jade);
+  background: var(--mint-tint);
+  border-color: var(--mint-border);
+  color: var(--mint);
 }
 
 .perm-deny {
-  background: var(--cinnabar-tint);
-  border-color: var(--cinnabar-border);
-  color: var(--cinnabar);
+  background: var(--rose-tint);
+  border-color: var(--rose-border);
+  color: var(--rose);
 }
 </style>

@@ -1,28 +1,26 @@
 <template>
   <div class="audit-page">
-    <!-- 统一细线分隔审计指标带 -->
-    <section class="gov-card telemetry-band">
-      <div class="metric-cell">
-        <div class="metric-label">累计合规问答</div>
-        <div class="metric-val num">{{ stats.totalQueries }}</div>
-        <div class="metric-sub num">今日新增 {{ stats.todayQueries }} 次</div>
+    <!-- 四枚柔润粉彩审计指标卡 -->
+    <section class="audit-kpi-grid">
+      <div class="gov-card ak-card">
+        <div class="ak-label">累计合规问答</div>
+        <div class="ak-val num">{{ stats.totalQueries }}</div>
+        <div class="ak-sub num">今日新增 {{ stats.todayQueries }} 次</div>
       </div>
-      <div class="metric-cell">
-        <div class="metric-label">PII 自动脱敏拦截</div>
-        <div class="metric-val num tone-ochre">{{ stats.desensitizedCount }}</div>
-        <div class="metric-sub">敏感明文不落库、不出域</div>
+      <div class="gov-card ak-card ak-butter">
+        <div class="ak-label">PII 自动脱敏保护</div>
+        <div class="ak-val num">{{ stats.desensitizedCount }}</div>
+        <div class="ak-sub">敏感明文不落库、不出域</div>
       </div>
-      <div class="metric-cell">
-        <div class="metric-label">越权 / 防幻觉拒答</div>
-        <div class="metric-val num tone-cinnabar">{{ stats.refusedCount }}</div>
-        <div class="metric-sub">低置信度与跨密级刚性拦截</div>
+      <div class="gov-card ak-card ak-rose">
+        <div class="ak-label">越权 / 防幻觉拒答</div>
+        <div class="ak-val num">{{ stats.refusedCount }}</div>
+        <div class="ak-sub">低置信度与跨密级刚性拦截</div>
       </div>
-      <div class="metric-cell">
-        <div class="metric-label">平均端到端耗时</div>
-        <div class="metric-val num">{{ stats.avgLatencyMs }}<span class="metric-unit"> ms</span></div>
-        <div class="metric-sub num">
-          缓存命中 <strong class="tone-jade">{{ stats.cacheHitCount || 0 }}</strong> 次 · 慢查询 <strong :class="{ 'tone-cinnabar': (stats.slowQueryCount || 0) > 0 }">{{ stats.slowQueryCount || 0 }}</strong> 次
-        </div>
+      <div class="gov-card ak-card ak-mint">
+        <div class="ak-label">平均端到端耗时</div>
+        <div class="ak-val num">{{ stats.avgLatencyMs }}<span class="ak-unit"> ms</span></div>
+        <div class="ak-sub num">缓存命中 {{ stats.cacheHitCount || 0 }} 次 · 慢查询 {{ stats.slowQueryCount || 0 }} 次</div>
       </div>
     </section>
 
@@ -43,7 +41,7 @@
             <el-option label="已脱敏" :value="true" />
             <el-option label="无敏感词" :value="false" />
           </el-select>
-          <el-button type="primary" plain @click="loadLogs">查询</el-button>
+          <el-button class="btn-butter" @click="loadLogs">查询</el-button>
         </div>
 
         <el-button type="primary" @click="exportCsv">导出审计 CSV</el-button>
@@ -75,7 +73,7 @@
             <span v-else class="muted-dash">—</span>
           </template>
         </el-table-column>
-        <el-table-column label="结果状态" width="148">
+        <el-table-column label="结果状态" width="152">
           <template #default="{ row }">
             <div class="cell-tags">
               <el-tag :type="row.refused ? 'danger' : 'success'" size="small">
@@ -85,7 +83,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="用户复核" width="108">
+        <el-table-column label="用户复核" width="105">
           <template #default="{ row }">
             <el-tooltip v-if="row.feedback" :content="row.feedbackNote || '无备注'" placement="top">
               <el-tag :type="row.feedback === 'UP' ? 'success' : 'danger'" size="small">
@@ -206,47 +204,43 @@ onMounted(() => {
   gap: 16px;
 }
 
-.telemetry-band {
+.audit-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
 }
 
-.metric-cell {
+.ak-card {
   padding: 18px 20px;
-  border-right: 1px solid var(--border-hairline);
 }
 
-.metric-cell:last-child {
-  border-right: none;
-}
+.ak-butter { background: var(--butter-tint); border-color: var(--butter-border); }
+.ak-rose { background: var(--rose-tint); border-color: var(--rose-border); }
+.ak-mint { background: var(--mint-tint); border-color: var(--mint-border); }
 
-.metric-label {
+.ak-label {
   font-size: 12.5px;
+  font-weight: 700;
   color: var(--ink-secondary);
-  font-weight: 500;
 }
 
-.metric-val {
-  font-size: 26px;
-  font-weight: 700;
+.ak-val {
+  font-size: 28px;
+  font-weight: 800;
   margin: 8px 0 4px;
   color: var(--ink-primary);
 }
 
-.metric-unit {
+.ak-unit {
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 600;
   color: var(--ink-muted);
 }
 
-.metric-sub {
+.ak-sub {
   font-size: 12px;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
 }
-
-.tone-ochre { color: var(--ochre); }
-.tone-cinnabar { color: var(--cinnabar); }
-.tone-jade { color: var(--jade); }
 
 .table-card {
   padding: 18px 20px;
@@ -275,27 +269,27 @@ onMounted(() => {
 
 .cache-pill {
   font-size: 11px;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: var(--radius-xs);
-  background: var(--jade);
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--mint);
   color: #ffffff;
 }
 
 .slow-val {
-  color: var(--cinnabar);
+  color: var(--rose);
   font-weight: 700;
 }
 
 .slow-pill {
   margin-left: 4px;
   font-size: 10.5px;
-  font-weight: 600;
-  padding: 0 5px;
-  border-radius: 3px;
-  background: var(--cinnabar-tint);
-  border: 1px solid var(--cinnabar-border);
-  color: var(--cinnabar);
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--rose-tint);
+  border: 1px solid var(--rose-border);
+  color: var(--rose);
 }
 
 .muted-dash {
@@ -309,15 +303,8 @@ onMounted(() => {
 }
 
 @media (max-width: 1100px) {
-  .telemetry-band {
+  .audit-kpi-grid {
     grid-template-columns: repeat(2, 1fr);
-  }
-  .metric-cell:nth-child(2) {
-    border-right: none;
-  }
-  .metric-cell:nth-child(1),
-  .metric-cell:nth-child(2) {
-    border-bottom: 1px solid var(--border-hairline);
   }
 }
 </style>

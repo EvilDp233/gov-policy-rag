@@ -4,7 +4,7 @@
       <div>
         <h3>自动化离线评测与检索策略对比看板</h3>
         <p class="sub">
-          基于 30 条政企标准评测集（正常条款检索 20 条 + RBAC 跨密级越权 5 条 + 制度库外拒答 5 条），客观量化 <code class="md-code">vector_only</code> / <code class="md-code">bm25_only</code> / <code class="md-code">hybrid_rerank</code> 指标差异。
+          基于 30 条政企标准评测集（正常条款检索 20 条 + RBAC 跨密级越权 5 条 + 制度库外拒答 5 条），客观对比 <code class="md-code">vector_only</code> / <code class="md-code">bm25_only</code> / <code class="md-code">hybrid_rerank</code>。
         </p>
       </div>
       <div class="header-actions">
@@ -41,7 +41,7 @@
 
       <div class="gov-card detail-card">
         <div class="detail-head">
-          <h4>逐条评测明细（当前展示：<span class="mono">{{ detailStrategy }}</span>）</h4>
+          <h4>逐条评测明细（当前策略：<span class="mono">{{ detailStrategy }}</span>）</h4>
           <el-radio-group v-model="detailStrategy" size="small">
             <el-radio-button value="hybrid_rerank">hybrid_rerank</el-radio-button>
             <el-radio-button value="bm25_only">bm25_only</el-radio-button>
@@ -144,34 +144,34 @@ async function renderChart() {
     title: {
       text: '多检索策略核心质量指标对比 (%)',
       left: 'left',
-      textStyle: { fontSize: 14.5, fontWeight: 600, color: '#141d29' }
+      textStyle: { fontSize: 15, fontWeight: 700, color: '#3d2c22' }
     },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: '#111a26',
-      borderColor: '#111a26',
-      textStyle: { color: '#f6f5f0', fontSize: 12 }
+      backgroundColor: '#3d2c22',
+      borderColor: '#3d2c22',
+      textStyle: { color: '#fffdf9', fontSize: 12 }
     },
-    legend: { top: 2, right: 0, textStyle: { color: '#475262', fontSize: 12 } },
+    legend: { top: 2, right: 0, textStyle: { color: '#7a6355', fontSize: 12 } },
     grid: { left: 48, right: 20, bottom: 32, top: 54 },
     xAxis: {
       type: 'category',
       data: ['Recall@5', 'Top-1 引用准确', 'RBAC 越权拦截', '无依据拒答率'],
-      axisLine: { lineStyle: { color: '#e5e1d8' } },
-      axisLabel: { color: '#475262', fontSize: 12 }
+      axisLine: { lineStyle: { color: '#efe0cc' } },
+      axisLabel: { color: '#5c4639', fontSize: 12 }
     },
     yAxis: {
       type: 'value',
       max: 100,
-      splitLine: { lineStyle: { color: '#efece4' } },
-      axisLabel: { formatter: '{value}%', color: '#6c7684' }
+      splitLine: { lineStyle: { color: '#f5eadb', type: 'dashed' } },
+      axisLabel: { formatter: '{value}%', color: '#8c7364' }
     },
     series: [
       {
         name: '纯向量 (vector_only)',
         type: 'bar',
         barMaxWidth: 26,
-        itemStyle: { color: '#b5afa0', borderRadius: [3, 3, 0, 0] },
+        itemStyle: { color: '#e6c28b', borderRadius: [8, 8, 2, 2] },
         data: [
           s.vector_only?.recall_at_5 ?? 0,
           s.vector_only?.citation_accuracy ?? 0,
@@ -183,7 +183,7 @@ async function renderChart() {
         name: '纯 BM25 (bm25_only)',
         type: 'bar',
         barMaxWidth: 26,
-        itemStyle: { color: '#0e6b54', borderRadius: [3, 3, 0, 0] },
+        itemStyle: { color: '#2ea376', borderRadius: [8, 8, 2, 2] },
         data: [
           s.bm25_only?.recall_at_5 ?? 0,
           s.bm25_only?.citation_accuracy ?? 0,
@@ -195,7 +195,7 @@ async function renderChart() {
         name: '混合检索+重排 (hybrid_rerank)',
         type: 'bar',
         barMaxWidth: 26,
-        itemStyle: { color: '#1b365d', borderRadius: [3, 3, 0, 0] },
+        itemStyle: { color: '#df6a45', borderRadius: [8, 8, 2, 2] },
         data: [
           s.hybrid_rerank?.recall_at_5 ?? 0,
           s.hybrid_rerank?.citation_accuracy ?? 0,
@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
 .header-bar h3 {
   margin: 0 0 6px;
   font-size: 16px;
-  color: var(--ink-primary);
+  font-weight: 800;
 }
 
 .sub {
@@ -293,8 +293,8 @@ onBeforeUnmount(() => {
 .summary-card h4,
 .detail-card h4 {
   margin: 0 0 12px;
-  font-size: 14.5px;
-  color: var(--ink-primary);
+  font-size: 15px;
+  font-weight: 800;
 }
 
 .detail-head {

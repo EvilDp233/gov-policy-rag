@@ -1,72 +1,115 @@
 <template>
   <div class="login-page">
     <div class="login-shell">
-      <!-- 左侧：朱印典册制度锚点与真实基准证明区 -->
-      <section class="manifest-panel">
-        <div class="manifest-top">
-          <div class="brand-lockup">
-            <BrandSeal :size="44" variant="dark" />
+      <!-- 左侧：奶油绘本风产品展板与实测指标胶囊 -->
+      <section class="story-panel">
+        <div class="story-top">
+          <div class="brand-row">
+            <BrandSeal :size="50" />
             <div>
-              <div class="brand-name">GovPolicyRAG</div>
-              <div class="brand-sub">政企制度合规智能问答与安全审计平台</div>
+              <div class="brand-name-row">
+                <span class="brand-name">GovPolicyRAG 工作台</span>
+                <svg class="sparkle-star" viewBox="0 0 24 24" fill="#F2B93B" aria-hidden="true">
+                  <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
+                </svg>
+              </div>
+              <div class="brand-sub">把政企制度合规问答、合同排雷与安全审计装进一块温柔顺手的工作台</div>
             </div>
           </div>
-          <div class="red-header-rule" style="margin: 22px 0 20px"></div>
-          <h1 class="manifest-headline">
-            密级硬隔离、条款可溯源、<br />红线零容忍的政企合规中枢
-          </h1>
-          <p class="manifest-desc">
-            面向央国企与大型组织内网合规场景，采用 Java 安全网关与 Python 检索引擎解耦架构，实现数据库层 RBAC 前置过滤、SSE 双流思考溯源与合同红线双引擎审查。
-          </p>
+
+          <!-- 手绘卡通风格合规盾牌与文档插画 -->
+          <div class="illus-stage" aria-hidden="true">
+            <svg viewBox="0 0 380 156" fill="none" xmlns="http://www.w3.org/2000/svg" class="illus-svg">
+              <!-- Soft sunlit clouds & dots -->
+              <circle cx="52" cy="36" r="24" fill="#FCE7AE" fill-opacity="0.65" />
+              <circle cx="332" cy="40" r="18" fill="#DFF5EA" fill-opacity="0.85" />
+              <circle cx="312" cy="126" r="12" fill="#F2EBFF" />
+              <!-- Left floating policy card -->
+              <g class="float-slow">
+                <rect x="34" y="34" width="112" height="86" rx="16" fill="#FFFDF9" stroke="#EAD6BC" stroke-width="2" />
+                <rect x="46" y="48" width="44" height="10" rx="5" fill="#FCE7AE" />
+                <rect x="46" y="66" width="84" height="7" rx="3.5" fill="#E8D7C3" />
+                <rect x="46" y="80" width="70" height="7" rx="3.5" fill="#F2E4D2" />
+                <rect x="46" y="94" width="54" height="14" rx="7" fill="#E5F6EC" />
+                <circle cx="56" cy="101" r="3.5" fill="#1F825A" />
+              </g>
+              <!-- Center clay compliance shield -->
+              <g class="float-mid">
+                <rect x="148" y="20" width="88" height="114" rx="22" fill="#DF6A45" fill-opacity="0.14" />
+                <path
+                  d="M192 26C177 33 163 36 155 37V74C155 98 171 116 192 125C213 116 229 98 229 74V37C221 36 207 33 192 26Z"
+                  fill="#FFFDF9"
+                  stroke="#DF6A45"
+                  stroke-width="3"
+                />
+                <path
+                  d="M192 38C181 43 171 45 165 46V74C165 92 177 106 192 113C207 106 219 92 219 74V46C213 45 203 43 192 38Z"
+                  fill="#FFF0E8"
+                />
+                <path
+                  d="M178 75L188 85L207 64"
+                  stroke="#1F825A"
+                  stroke-width="4.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </g>
+              <!-- Right floating audit & contract card -->
+              <g class="float-slow-rev">
+                <rect x="240" y="42" width="110" height="82" rx="16" fill="#FFFDF9" stroke="#EAD6BC" stroke-width="2" />
+                <rect x="252" y="56" width="52" height="10" rx="5" fill="#F2EBFF" />
+                <rect x="252" y="74" width="82" height="7" rx="3.5" fill="#E8D7C3" />
+                <rect x="252" y="88" width="62" height="7" rx="3.5" fill="#F2E4D2" />
+                <rect x="252" y="102" width="60" height="12" rx="6" fill="#FFEDE0" />
+              </g>
+              <!-- Sparkles -->
+              <path d="M132 18L134 23L139 25L134 27L132 32L130 27L125 25L130 23L132 18Z" fill="#F2B93B" />
+              <path d="M254 22L255.6 26L259.6 27.6L255.6 29.2L254 33.2L252.4 29.2L248.4 27.6L252.4 26L254 22Z" fill="#DF6A45" />
+            </svg>
+          </div>
         </div>
 
-        <!-- 真实自动化评测与运行基准账本 -->
-        <div class="benchmark-ledger">
-          <div class="ledger-head">
-            <span>30 条政企标准集实测基准</span>
-            <span class="mono">hybrid_rerank</span>
+        <!-- 四色粉彩实测基准卡 -->
+        <div class="metric-pills">
+          <div class="mpill mpill-mint">
+            <div class="mpill-val num">100%</div>
+            <div class="mpill-lbl">Recall@5 召回</div>
           </div>
-          <div class="ledger-grid">
-            <div class="ledger-cell">
-              <div class="ledger-val num">100.0%</div>
-              <div class="ledger-lbl">Recall@5 召回率</div>
-            </div>
-            <div class="ledger-cell">
-              <div class="ledger-val num">100.0%</div>
-              <div class="ledger-lbl">RBAC 越权拦截</div>
-            </div>
-            <div class="ledger-cell">
-              <div class="ledger-val num">11 ms</div>
-              <div class="ledger-lbl">P95 检索延迟</div>
-            </div>
-            <div class="ledger-cell">
-              <div class="ledger-val num">3 ms</div>
-              <div class="ledger-lbl">权限缓存秒回</div>
-            </div>
+          <div class="mpill mpill-peach">
+            <div class="mpill-val num">100%</div>
+            <div class="mpill-lbl">RBAC 越权拦截</div>
+          </div>
+          <div class="mpill mpill-sky">
+            <div class="mpill-val num">11 ms</div>
+            <div class="mpill-lbl">P95 检索速度</div>
+          </div>
+          <div class="mpill mpill-butter">
+            <div class="mpill-val num">3 ms</div>
+            <div class="mpill-lbl">权限缓存秒回</div>
           </div>
         </div>
 
-        <div class="manifest-pillars">
-          <div class="pillar-item">
-            <span class="pillar-mark"></span>
-            <span><strong>Pre-Filtering 权限下沉</strong>：角色 × 部门 × 三级密级在查询层硬过滤</span>
+        <div class="story-highlights">
+          <div class="hl-item">
+            <span class="hl-check">✓</span>
+            <span><strong>Pre-Filtering 硬隔离</strong>：部门 + 三级密级下沉至查询层，绝不越权</span>
           </div>
-          <div class="pillar-item">
-            <span class="pillar-mark"></span>
-            <span><strong>双引擎合同风控</strong>：8 条刚性红线规则 + 授权制度 RAG 语义审查</span>
+          <div class="hl-item">
+            <span class="hl-check">✓</span>
+            <span><strong>双引擎合同排雷</strong>：8 条刚性红线 + 授权制度 RAG + AI 语义深审</span>
           </div>
-          <div class="pillar-item">
-            <span class="pillar-mark"></span>
-            <span><strong>双端脱敏与留痕</strong>：5 类 PII 自动掩码，全链路 TraceId 审计导出</span>
+          <div class="hl-item">
+            <span class="hl-check">✓</span>
+            <span><strong>双通道流式思考</strong>：实时展开推理链，支持 4 档额度控制与 PII 脱敏</span>
           </div>
         </div>
       </section>
 
-      <!-- 右侧：身份认证与三维密级演示账号切入区 -->
+      <!-- 右侧：柔和奶白登录卡片与一键演示身份 -->
       <section class="auth-panel">
         <div class="auth-header">
-          <h2>身份认证登录</h2>
-          <p class="sub-tip">使用账号密码登录，或直接点选下方不同密级演示身份体验权限隔离</p>
+          <h2>欢迎回来，先选一个身份吧</h2>
+          <p class="sub-tip">直接点选下方任意密级角色即可免输密码体验，也可手动输入账号</p>
         </div>
 
         <el-form :model="form" @submit.prevent="handleLogin" label-position="top">
@@ -90,14 +133,14 @@
             native-type="submit"
             class="login-submit"
           >
-            进入合规工作台
+            进入合规工作台 →
           </el-button>
         </el-form>
 
         <div class="demo-section">
           <div class="demo-header">
-            <span class="demo-title">三级密级演示身份一键登录</span>
-            <span class="demo-pwd mono">GovRag@2026</span>
+            <span class="demo-title">点卡片一键切入演示身份</span>
+            <span class="demo-pwd mono">密码 GovRag@2026</span>
           </div>
           <div class="demo-cards">
             <button
@@ -109,7 +152,7 @@
             >
               <div class="demo-card-top">
                 <span class="demo-name">{{ acc.displayName }}</span>
-                <span class="demo-stamp" :class="`security-badge-${acc.clearanceLevel}`">
+                <span class="demo-pill" :class="`security-badge-${acc.clearanceLevel}`">
                   {{ acc.clearanceCode }}
                 </span>
               </div>
@@ -181,11 +224,6 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--bg-canvas);
-  background-image:
-    linear-gradient(to right, rgba(20, 29, 41, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(20, 29, 41, 0.035) 1px, transparent 1px);
-  background-size: 36px 36px;
   padding: 28px;
 }
 
@@ -193,149 +231,165 @@ onMounted(async () => {
   width: 1040px;
   max-width: 100%;
   background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--border-caramel);
+  border-radius: 28px;
   overflow: hidden;
   display: grid;
   grid-template-columns: 1.12fr 1fr;
-  box-shadow: 0 22px 54px -18px rgba(17, 26, 38, 0.22);
+  box-shadow: 0 22px 50px -16px rgba(173, 120, 72, 0.24), 0 4px 0 #ead7bf;
 }
 
-.manifest-panel {
-  background-color: var(--shell-ink);
-  background-image:
-    linear-gradient(to right, rgba(235, 228, 214, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(235, 228, 214, 0.04) 1px, transparent 1px);
-  background-size: 28px 28px;
-  color: var(--shell-text);
-  padding: 40px 38px 36px;
+.story-panel {
+  background: linear-gradient(165deg, #fffdf8 0%, #fff4e4 100%);
+  border-right: 1.5px dashed var(--border-caramel);
+  padding: 36px 34px 32px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 24px;
+  gap: 20px;
 }
 
-.brand-lockup {
+.brand-row {
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 14px;
+}
+
+.brand-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .brand-name {
-  font-family: var(--font-serif);
   font-size: 22px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #f9f6ef;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.sparkle-star {
+  width: 18px;
+  height: 18px;
 }
 
 .brand-sub {
-  font-size: 12.5px;
-  color: #9ba8ba;
-  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  margin-top: 4px;
+  line-height: 1.5;
 }
 
-.manifest-headline {
-  font-family: var(--font-serif);
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.38;
-  margin: 0 0 12px;
-  color: #ffffff;
-  letter-spacing: 0.02em;
+.illus-stage {
+  margin-top: 18px;
+  background: #fffdf9;
+  border: 1.5px solid var(--border-caramel);
+  border-radius: 22px;
+  padding: 10px 12px;
+  box-shadow: inset 0 2px 10px rgba(230, 206, 178, 0.22);
 }
 
-.manifest-desc {
-  font-size: 13.5px;
-  line-height: 1.72;
-  color: #b7c2d2;
-  margin: 0;
+.illus-svg {
+  width: 100%;
+  height: auto;
+  display: block;
 }
 
-.benchmark-ledger {
-  background: rgba(25, 38, 56, 0.78);
-  border: 1px solid rgba(235, 228, 214, 0.14);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+.float-slow {
+  animation: gentleFloat 4.6s ease-in-out infinite;
 }
 
-.ledger-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 14px;
-  background: rgba(0, 0, 0, 0.22);
-  border-bottom: 1px solid rgba(235, 228, 214, 0.1);
-  font-size: 11.5px;
-  color: #a9b6c7;
+.float-mid {
+  animation: gentleFloat 3.8s ease-in-out infinite 0.5s;
 }
 
-.ledger-grid {
+.float-slow-rev {
+  animation: gentleFloat 5s ease-in-out infinite 1s;
+}
+
+@keyframes gentleFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.metric-pills {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-}
-
-.ledger-cell {
-  padding: 12px 10px;
-  text-align: center;
-  border-right: 1px solid rgba(235, 228, 214, 0.08);
-}
-
-.ledger-cell:last-child {
-  border-right: none;
-}
-
-.ledger-val {
-  font-size: 17px;
-  font-weight: 700;
-  color: #f9f6ef;
-}
-
-.ledger-lbl {
-  font-size: 11px;
-  color: #9aa7b9;
-  margin-top: 4px;
-}
-
-.manifest-pillars {
-  display: flex;
-  flex-direction: column;
   gap: 10px;
 }
 
-.pillar-item {
+.mpill {
+  border-radius: 16px;
+  padding: 12px 8px;
+  text-align: center;
+  border: 1.5px solid;
+  transition: transform 220ms var(--ease-spring);
+}
+
+.mpill:hover {
+  transform: translateY(-3px);
+}
+
+.mpill-mint { background: var(--mint-tint); border-color: var(--mint-border); color: var(--mint); }
+.mpill-peach { background: var(--peach-tint); border-color: var(--peach-border); color: var(--peach); }
+.mpill-sky { background: var(--sky-tint); border-color: var(--sky-border); color: var(--sky); }
+.mpill-butter { background: var(--butter-tint); border-color: var(--butter-border); color: var(--butter-ink); }
+
+.mpill-val {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.mpill-lbl {
+  font-size: 11px;
+  margin-top: 3px;
+  opacity: 0.88;
+}
+
+.story-highlights {
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
   gap: 9px;
-  font-size: 12.8px;
-  line-height: 1.55;
-  color: #c7d1df;
 }
 
-.pillar-item strong {
-  color: #f7f4ec;
+.hl-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  color: var(--ink-secondary);
 }
 
-.pillar-mark {
-  width: 6px;
-  height: 6px;
-  border-radius: 1px;
-  background: #c42b1c;
+.hl-item strong {
+  color: var(--ink-primary);
+}
+
+.hl-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--mint-tint);
+  border: 1.5px solid var(--mint-border);
+  color: var(--mint);
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  transform: translateY(-1px);
 }
 
 .auth-panel {
-  padding: 38px 38px 34px;
+  padding: 36px 36px 32px;
   display: flex;
   flex-direction: column;
   justify-content: center;
+  background: var(--bg-surface);
 }
 
 .auth-header h2 {
   margin: 0 0 6px;
   font-size: 21px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--ink-primary);
 }
 
@@ -349,15 +403,14 @@ onMounted(async () => {
 .login-submit {
   width: 100%;
   margin-top: 6px;
-  height: 42px;
-  font-size: 14px;
-  letter-spacing: 0.02em;
+  height: 44px;
+  font-size: 14.5px;
 }
 
 .demo-section {
   margin-top: 24px;
   padding-top: 18px;
-  border-top: 1px solid var(--border-hairline);
+  border-top: 1.5px dashed var(--border-caramel);
 }
 
 .demo-header {
@@ -368,40 +421,52 @@ onMounted(async () => {
 }
 
 .demo-title {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 700;
   color: var(--ink-secondary);
 }
 
 .demo-pwd {
   font-size: 11.5px;
-  color: var(--ink-muted);
-  background: var(--bg-recessed);
-  padding: 1px 6px;
-  border-radius: var(--radius-xs);
+  color: var(--butter-ink);
+  background: var(--butter-tint);
+  border: 1px solid var(--butter-border);
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
 }
 
 .demo-cards {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
 }
 
 .demo-card {
   width: 100%;
   text-align: left;
   font-family: inherit;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  padding: 10px 12px;
+  background: var(--bg-warm);
+  border: 1.5px solid var(--border-caramel);
+  border-radius: 16px;
+  padding: 11px 14px;
   cursor: pointer;
-  transition: border-color 150ms var(--ease-operate), background-color 150ms var(--ease-operate);
+  box-shadow: 0 2px 0 #efe0cc;
+  transition:
+    transform 200ms var(--ease-spring),
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .demo-card:hover {
-  border-color: var(--indigo);
-  background: var(--indigo-tint);
+  transform: translateY(-2.5px);
+  border-color: var(--coral-border);
+  background: var(--coral-tint);
+  box-shadow: 0 6px 14px -4px rgba(223, 106, 69, 0.2), 0 3px 0 #f2c4ae;
+}
+
+.demo-card:active {
+  transform: translateY(1px) scale(0.99);
 }
 
 .demo-card-top {
@@ -412,28 +477,32 @@ onMounted(async () => {
 }
 
 .demo-name {
-  font-weight: 600;
-  font-size: 13px;
+  font-weight: 700;
+  font-size: 13.5px;
   color: var(--ink-primary);
 }
 
-.demo-stamp {
+.demo-pill {
   font-family: var(--font-mono);
   font-size: 10.5px;
-  padding: 1px 6px;
+  padding: 2px 9px;
 }
 
 .demo-scope {
   font-size: 12px;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
   margin-top: 4px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 920px) {
   .login-shell {
     grid-template-columns: 1fr;
   }
-  .ledger-grid {
+  .story-panel {
+    border-right: none;
+    border-bottom: 1.5px dashed var(--border-caramel);
+  }
+  .metric-pills {
     grid-template-columns: repeat(2, 1fr);
   }
 }

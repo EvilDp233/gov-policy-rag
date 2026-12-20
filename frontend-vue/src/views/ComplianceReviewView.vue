@@ -1,17 +1,17 @@
 <template>
   <div class="review-grid">
-    <!-- 左栏：待审文件录入与历史案卷 -->
+    <!-- 左栏：暖奶合同录入台与历史案卷 -->
     <div class="left-col">
       <section class="gov-card form-card">
         <div class="card-head">
-          <h3>双引擎合同 / 采购合规审查</h3>
+          <h3>双引擎合同合规排雷</h3>
           <span class="engine-pill">硬规则 + 授权 RAG + AI</span>
         </div>
 
         <div class="sample-bar">
           <span class="sample-label">仿真草案</span>
-          <el-button size="small" plain type="danger" @click="fillSample(1)">68万采购合同（多处红线）</el-button>
-          <el-button size="small" plain type="warning" @click="fillSample(2)">520万维保框架协议</el-button>
+          <el-button size="small" plain type="danger" @click="fillSample(1)">68万采购合同（多红线）</el-button>
+          <el-button size="small" class="btn-butter" @click="fillSample(2)">520万维保框架协议</el-button>
         </div>
 
         <el-form :model="form" label-position="top">
@@ -38,11 +38,11 @@
             </el-form-item>
           </div>
 
-          <el-form-item label="上传待审附件（支持 .pdf / .docx / .md / .txt）">
+          <el-form-item label="上传待审附件（.pdf / .docx / .md / .txt）">
             <input type="file" accept=".pdf,.docx,.md,.txt" class="file-input" @change="onFileChange" />
           </el-form-item>
 
-          <el-form-item label="或粘贴待审合同 / 采购条款正文">
+          <el-form-item label="或直接粘贴待审合同 / 采购条款正文">
             <el-input
               v-model="form.contentText"
               type="textarea"
@@ -51,7 +51,7 @@
             />
           </el-form-item>
 
-          <el-button type="primary" :loading="analyzing" style="width: 100%; height: 40px" @click="submitReview">
+          <el-button type="primary" :loading="analyzing" style="width: 100%; height: 42px" @click="submitReview">
             启动双引擎合规风险扫描
           </el-button>
         </el-form>
@@ -74,54 +74,54 @@
               <div class="hist-title">{{ item.title }}</div>
               <div class="hist-sub num">{{ item.docType }} · 得分 {{ item.complianceScore }} · {{ formatTime(item.createdAt) }}</div>
             </div>
-            <span class="sev-stamp mono" :class="`stamp-${item.overallRiskLevel}`">{{ item.overallRiskLevel }}</span>
+            <span class="sev-pill mono" :class="`pill-${item.overallRiskLevel}`">{{ item.overallRiskLevel }}</span>
           </div>
         </div>
       </section>
     </div>
 
-    <!-- 右栏：红头合规审查案卷报告 -->
+    <!-- 右栏：柔和绘本风合规审查报告单 -->
     <section class="gov-card report-panel">
       <div v-if="!currentReview" class="report-empty">
-        <BrandSeal :size="46" variant="light" />
+        <BrandSeal :size="54" />
         <h3>合规审查报告待生成</h3>
-        <div class="red-header-rule" style="width: 120px; margin: 10px auto 16px"></div>
         <p>
-          点选左侧 <strong>“68万采购合同（多处红线）”</strong> 或上传合同草案，系统将依次执行：
+          点选左侧 <strong>“68万采购合同（多红线）”</strong> 或上传你自己的合同草案，系统将温柔又严密地执行三步扫描：
         </p>
         <div class="step-preview">
-          <div><strong>1. PII 双端脱敏</strong>：自动掩码手机号、身份证号、银行卡号后再送审</div>
-          <div><strong>2. 确定性硬规则引擎</strong>：刚性拦截公开招标门槛、保证金上限、私对公转账、联合会签红线</div>
-          <div><strong>3. 授权制度 RAG + AI 深审</strong>：检索当前密级制度条文，深挖隐性霸王条款与权责失衡</div>
+          <div class="sp-row"><span class="sp-num">1</span><span><strong>PII 双端脱敏</strong>：自动掩码手机号、身份证号、银行卡号后再送审</span></div>
+          <div class="sp-row"><span class="sp-num">2</span><span><strong>确定性硬规则引擎</strong>：刚性拦截招标门槛、保证金上限、私对公转账、联合会签红线</span></div>
+          <div class="sp-row"><span class="sp-num">3</span><span><strong>授权制度 RAG + AI 深审</strong>：检索当前密级制度条文，深挖隐性霸王条款与权责失衡</span></div>
         </div>
       </div>
 
       <div v-else class="report-content">
-        <div class="red-header-rule" style="margin-bottom: 16px"></div>
-
         <div class="report-top">
           <div>
             <h2>{{ currentReview.title }}</h2>
             <div class="report-meta num">
               类型：{{ currentReview.docType }}
               <span v-if="currentReview.detectedAmountWan"> · 识别标的：<strong>{{ currentReview.detectedAmountWan }} 万元</strong></span>
-              · 引擎：<span class="mono">{{ currentReview.llmProvider }}</span> · {{ currentReview.latencyMs }}ms · <span class="mono">{{ currentReview.traceId }}</span>
+              · <span class="mono">{{ currentReview.llmProvider }}</span> · {{ currentReview.latencyMs }}ms · <span class="mono">{{ currentReview.traceId }}</span>
             </div>
           </div>
-          <el-button type="primary" plain @click="downloadReport(currentReview.id)">导出 HTML 审查报告</el-button>
+          <el-button class="btn-butter" @click="downloadReport(currentReview.id)">导出 HTML 报告</el-button>
         </div>
 
-        <!-- 结构化合规评分与风险定级总栏 -->
+        <!-- 粉彩圆润综合得分横幅 -->
         <div class="verdict-band">
-          <div class="score-block" :class="`score-tone-${currentReview.overallRiskLevel}`">
+          <div class="score-pill-box" :class="`score-tone-${currentReview.overallRiskLevel}`">
             <div class="score-num num">{{ currentReview.complianceScore }}<span class="score-max">/100</span></div>
-            <div class="score-lbl">综合合规得分 · {{ riskLabelCn(currentReview.overallRiskLevel) }}</div>
+            <div class="score-lbl">{{ riskLabelCn(currentReview.overallRiskLevel) }}</div>
           </div>
           <div class="verdict-summary">
             <div class="risk-counts num">
-              <span class="sev-stamp stamp-HIGH">高风险 {{ currentReview.highRiskCount }} 项</span>
-              <span class="sev-stamp stamp-MEDIUM">中风险 {{ currentReview.mediumRiskCount }} 项</span>
-              <span class="sev-stamp stamp-LOW">低风险 {{ currentReview.lowRiskCount }} 项</span>
+              <span class="sev-pill pill-HIGH">高风险 {{ currentReview.highRiskCount }} 项</span>
+              <span class="sev-pill pill-MEDIUM">中风险 {{ currentReview.mediumRiskCount }} 项</span>
+              <span class="sev-pill pill-LOW">低风险 {{ currentReview.lowRiskCount }} 项</span>
+            </div>
+            <div class="honey-progress-track" style="margin-bottom: 10px">
+              <div class="honey-progress-fill" :style="{ width: `${Math.max(8, currentReview.complianceScore || 0)}%` }"></div>
             </div>
             <p class="summary-text">{{ currentReview.summary }}</p>
           </div>
@@ -136,8 +136,8 @@
             :class="`finding-${f.severity}`"
           >
             <div class="finding-head">
-              <span class="sev-stamp" :class="`stamp-${f.severity}`">{{ sevLabel(f.severity) }}</span>
-              <span class="src-stamp" :class="f.source === 'RULE_ENGINE' ? 'src-rule' : 'src-ai'">
+              <span class="sev-pill" :class="`pill-${f.severity}`">{{ sevLabel(f.severity) }}</span>
+              <span class="src-pill" :class="f.source === 'RULE_ENGINE' ? 'src-rule' : 'src-ai'">
                 {{ f.source === 'RULE_ENGINE' ? '确定性硬规则' : 'AI 语义审查' }}
               </span>
               <span class="finding-cat">{{ f.category }}</span>
@@ -151,7 +151,7 @@
         </div>
 
         <div v-if="(currentReview.matchedCitations || []).length" class="ref-section">
-          <h4 class="sec-title">关联的企业授权制度条文</h4>
+          <h4 class="sec-title">本次审查关联的企业授权制度条文</h4>
           <div class="ref-chips num">
             <span v-for="c in currentReview.matchedCitations" :key="c.chunk_id" class="ref-chip">
               《{{ c.doc_title }}》{{ c.article_no }} · {{ (c.score * 100).toFixed(0) }}%
@@ -226,7 +226,7 @@ function sevLabel(lv: string) {
 }
 
 function riskLabelCn(lv: string) {
-  return lv === 'HIGH' ? '高危驳回建议' : lv === 'MEDIUM' ? '需修订复核' : '基本合规'
+  return lv === 'HIGH' ? '建议驳回修订' : lv === 'MEDIUM' ? '需重点复核' : '整体合规'
 }
 
 function formatTime(v: string) {
@@ -301,49 +301,49 @@ onMounted(loadHistory)
 .form-card,
 .history-card,
 .report-panel {
-  padding: 18px 20px;
+  padding: 20px 22px;
 }
 
 .card-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   gap: 8px;
 }
 
 .card-head h3,
 .card-head h4 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink-primary);
+  font-size: 15.5px;
+  font-weight: 800;
 }
 
 .engine-pill {
   font-size: 11px;
-  font-weight: 600;
-  color: var(--indigo);
-  background: var(--indigo-tint);
-  border: 1px solid var(--indigo-border);
-  padding: 2px 7px;
-  border-radius: var(--radius-xs);
+  font-weight: 700;
+  color: var(--lavender);
+  background: var(--lavender-tint);
+  border: 1px solid var(--lavender-border);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
 }
 
 .sample-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 7px;
   margin-bottom: 14px;
-  padding: 8px 10px;
-  background: var(--bg-subtle);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-hairline);
+  padding: 10px 12px;
+  background: var(--bg-warm);
+  border-radius: 16px;
+  border: 1.5px dashed var(--border-caramel);
 }
 
 .sample-label {
   font-size: 12px;
+  font-weight: 700;
   color: var(--ink-muted);
 }
 
@@ -361,38 +361,37 @@ onMounted(loadHistory)
 .history-list {
   display: flex;
   flex-direction: column;
+  gap: 7px;
   max-height: 260px;
   overflow-y: auto;
 }
 
 .history-item {
-  border-bottom: 1px solid var(--border-hairline);
-  padding: 10px 6px;
+  border: 1.5px solid var(--border-caramel);
+  border-radius: 14px;
+  padding: 10px 12px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+  background: var(--bg-warm);
   cursor: pointer;
-  transition: background-color 140ms var(--ease-operate);
-}
-
-.history-item:last-child {
-  border-bottom: none;
+  transition: transform 180ms var(--ease-spring), border-color 160ms ease, background-color 160ms ease;
 }
 
 .history-item:hover {
-  background: var(--bg-subtle);
+  transform: translateX(3px);
+  border-color: var(--coral-border);
 }
 
 .history-item.active {
-  background: var(--indigo-tint);
-  border-radius: var(--radius-xs);
-  padding: 10px 8px;
+  background: var(--coral-tint);
+  border-color: var(--coral-border);
 }
 
 .hist-title {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink-primary);
 }
 
@@ -416,25 +415,44 @@ onMounted(loadHistory)
 }
 
 .report-empty h3 {
-  font-family: var(--font-serif);
   font-size: 20px;
-  color: var(--ink-primary);
-  margin: 12px 0 0;
+  font-weight: 800;
+  margin: 14px 0 8px;
 }
 
 .step-preview {
   margin: 16px auto 0;
   max-width: 560px;
   text-align: left;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  padding: 14px 18px;
+  background: var(--bg-warm);
+  border: 1.5px solid var(--border-caramel);
+  border-radius: 18px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   font-size: 13px;
   line-height: 1.65;
+}
+
+.sp-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.sp-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--butter);
+  color: var(--butter-ink);
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .report-top {
@@ -445,19 +463,10 @@ onMounted(loadHistory)
   margin-bottom: 16px;
 }
 
-.dossier-kicker {
-  font-size: 11px;
-  color: var(--cinnabar);
-  letter-spacing: 0.04em;
-  margin-bottom: 4px;
-}
-
 .report-top h2 {
-  font-family: var(--font-serif);
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 800;
   margin: 0 0 6px;
-  color: var(--ink-primary);
 }
 
 .report-meta {
@@ -467,27 +476,29 @@ onMounted(loadHistory)
 
 .verdict-band {
   display: grid;
-  grid-template-columns: 196px 1fr;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--bg-subtle);
+  grid-template-columns: 184px 1fr;
+  gap: 14px;
+  padding: 14px;
+  border: 1.5px solid var(--border-caramel);
+  border-radius: 20px;
+  background: var(--bg-warm);
   margin-bottom: 18px;
 }
 
-.score-block {
-  padding: 18px 16px;
+.score-pill-box {
+  border-radius: 16px;
+  padding: 18px 14px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   text-align: center;
-  border-right: 1px solid var(--border-hairline);
+  border: 1.5px solid;
 }
 
-.score-tone-HIGH { background: var(--cinnabar-tint); color: var(--cinnabar); }
-.score-tone-MEDIUM { background: var(--ochre-tint); color: var(--ochre); }
-.score-tone-LOW { background: var(--jade-tint); color: var(--jade); }
+.score-tone-HIGH { background: var(--rose-tint); border-color: var(--rose-border); color: var(--rose); }
+.score-tone-MEDIUM { background: var(--butter-tint); border-color: var(--butter-border); color: var(--butter-ink); }
+.score-tone-LOW { background: var(--mint-tint); border-color: var(--mint-border); color: var(--mint); }
 
 .score-num {
   font-size: 32px;
@@ -497,19 +508,22 @@ onMounted(loadHistory)
 
 .score-max {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   opacity: 0.72;
   margin-left: 2px;
 }
 
 .score-lbl {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   margin-top: 8px;
 }
 
 .verdict-summary {
-  padding: 16px 18px;
+  padding: 4px 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .risk-counts {
@@ -519,72 +533,65 @@ onMounted(loadHistory)
   margin-bottom: 10px;
 }
 
-.sev-stamp {
+.sev-pill {
   display: inline-flex;
   align-items: center;
   font-size: 11.5px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: var(--radius-xs);
-  border: 1px solid transparent;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid transparent;
 }
 
-.stamp-HIGH { background: var(--cinnabar-tint); color: var(--cinnabar); border-color: var(--cinnabar-border); }
-.stamp-MEDIUM { background: var(--ochre-tint); color: var(--ochre); border-color: var(--ochre-border); }
-.stamp-LOW { background: var(--jade-tint); color: var(--jade); border-color: var(--jade-border); }
+.pill-HIGH { background: var(--rose-tint); color: var(--rose); border-color: var(--rose-border); }
+.pill-MEDIUM { background: var(--butter-tint); color: var(--butter-ink); border-color: var(--butter-border); }
+.pill-LOW { background: var(--mint-tint); color: var(--mint); border-color: var(--mint-border); }
 
-.src-stamp {
+.src-pill {
   font-size: 11px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: var(--radius-xs);
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
 }
 
-.src-rule { background: var(--indigo); color: #ffffff; }
-.src-ai { background: var(--bg-recessed); color: var(--ink-secondary); border: 1px solid var(--border-strong); }
+.src-rule { background: var(--coral); color: #ffffff; }
+.src-ai { background: var(--lavender-tint); color: var(--lavender); border: 1px solid var(--lavender-border); }
 
 .summary-text {
   margin: 0;
   font-size: 13.5px;
   color: var(--ink-primary);
-  line-height: 1.68;
+  line-height: 1.7;
 }
 
 .sec-title {
   margin: 16px 0 10px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink-primary);
+  font-size: 14.5px;
+  font-weight: 800;
 }
 
 .finding-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
 }
 
-/* Full-perimeter tinted cards (Zero thick left border bars) */
 .finding-card {
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  padding: 13px 15px;
+  border: 1.5px solid var(--border-caramel);
+  border-radius: 18px;
+  padding: 14px 16px;
   background: var(--bg-surface);
+  transition: transform 200ms var(--ease-spring), box-shadow 200ms ease;
 }
 
-.finding-HIGH {
-  border-color: var(--cinnabar-border);
-  background: #fffbfa;
+.finding-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -6px rgba(173, 120, 72, 0.14);
 }
 
-.finding-MEDIUM {
-  border-color: var(--ochre-border);
-  background: #fffdf8;
-}
-
-.finding-LOW {
-  border-color: var(--jade-border);
-  background: #f9fdfb;
-}
+.finding-HIGH { border-color: var(--rose-border); background: #fffbfa; }
+.finding-MEDIUM { border-color: var(--butter-border); background: #fffdf5; }
+.finding-LOW { border-color: var(--mint-border); background: #f8fdf9; }
 
 .finding-head {
   display: flex;
@@ -597,7 +604,7 @@ onMounted(loadHistory)
 .finding-cat {
   font-size: 12px;
   color: var(--ink-secondary);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .finding-id {
@@ -607,27 +614,28 @@ onMounted(loadHistory)
 }
 
 .finding-title {
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 14.5px;
+  font-weight: 800;
   color: var(--ink-primary);
   margin-bottom: 6px;
 }
 
 .finding-row {
   font-size: 13px;
-  line-height: 1.65;
+  line-height: 1.68;
   color: var(--ink-secondary);
   margin-top: 4px;
 }
 
 .finding-row.sug {
-  color: var(--indigo);
+  color: var(--coral-hover);
+  font-weight: 500;
 }
 
 .ref-section {
   margin-top: 18px;
   padding-top: 14px;
-  border-top: 1px solid var(--border-hairline);
+  border-top: 1.5px dashed var(--border-caramel);
 }
 
 .ref-chips {
@@ -638,23 +646,18 @@ onMounted(loadHistory)
 
 .ref-chip {
   font-size: 12px;
-  color: var(--ink-secondary);
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
-  padding: 3px 9px;
-  border-radius: var(--radius-xs);
+  font-weight: 600;
+  color: var(--mint);
+  background: var(--mint-tint);
+  border: 1px solid var(--mint-border);
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
 }
 
 @media (max-width: 1180px) {
-  .review-grid {
-    grid-template-columns: 1fr;
-  }
+  .review-grid,
   .verdict-band {
     grid-template-columns: 1fr;
-  }
-  .score-block {
-    border-right: none;
-    border-bottom: 1px solid var(--border-hairline);
   }
 }
 </style>
