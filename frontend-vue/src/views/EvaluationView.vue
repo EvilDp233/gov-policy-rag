@@ -1,10 +1,10 @@
 <template>
   <div class="eval-page">
-    <div class="gov-card header-bar">
+    <section class="gov-card header-bar">
       <div>
         <h3>自动化离线评测与检索策略对比看板</h3>
         <p class="sub">
-          基于 30 条政企标准评测集（正常条款检索 20 条 + RBAC 跨密级越权 5 条 + 制度库外拒答 5 条），客观量化 <code>vector_only</code> / <code>bm25_only</code> / <code>hybrid_rerank</code> 指标差异。
+          基于 30 条政企标准评测集（正常条款检索 20 条 + RBAC 跨密级越权 5 条 + 制度库外拒答 5 条），客观量化 <code class="md-code">vector_only</code> / <code class="md-code">bm25_only</code> / <code class="md-code">hybrid_rerank</code> 指标差异。
         </p>
       </div>
       <div class="header-actions">
@@ -15,7 +15,7 @@
           一键运行 30 条对比评测
         </el-button>
       </div>
-    </div>
+    </section>
 
     <div v-if="currentDetail" class="eval-body">
       <div class="gov-card chart-card">
@@ -25,7 +25,7 @@
       <div class="gov-card summary-card">
         <h4>三策略核心量化指标对比</h4>
         <el-table :data="strategyRows" border stripe size="small">
-          <el-table-column prop="label" label="检索策略" width="170" />
+          <el-table-column prop="label" label="检索策略" width="220" />
           <el-table-column prop="recall_at_5" label="Recall@5 (%)" align="center" />
           <el-table-column prop="mrr_at_5" label="MRR@5" align="center" />
           <el-table-column prop="citation_accuracy" label="Top-1 引用准确 (%)" align="center" />
@@ -41,7 +41,7 @@
 
       <div class="gov-card detail-card">
         <div class="detail-head">
-          <h4>逐条评测明细（当前展示策略：{{ detailStrategy }}）</h4>
+          <h4>逐条评测明细（当前展示：<span class="mono">{{ detailStrategy }}</span>）</h4>
           <el-radio-group v-model="detailStrategy" size="small">
             <el-radio-button value="hybrid_rerank">hybrid_rerank</el-radio-button>
             <el-radio-button value="bm25_only">bm25_only</el-radio-button>
@@ -49,25 +49,29 @@
           </el-radio-group>
         </div>
         <el-table :data="filteredDetails" border stripe size="small" max-height="420">
-          <el-table-column prop="case_id" label="ID" width="68" />
+          <el-table-column prop="case_id" label="ID" width="68">
+            <template #default="{ row }">
+              <span class="mono">{{ row.case_id }}</span>
+            </template>
+          </el-table-column>
           <el-table-column label="类型" width="110">
             <template #default="{ row }">
               <el-tag :type="catTag(row.category)" size="small">{{ catLabel(row.category) }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="role" label="测试角色" width="95" />
+          <el-table-column prop="role" label="测试角色" width="100" />
           <el-table-column prop="question" label="评测问题" min-width="260" show-overflow-tooltip />
-          <el-table-column label="期望结果" width="165">
+          <el-table-column label="期望结果" width="170">
             <template #default="{ row }">
-              {{ row.expected_refused ? '强制拒答' : `${row.expected_doc_code} ${row.expected_article}` }}
+              <span class="mono">{{ row.expected_refused ? '强制拒答' : `${row.expected_doc_code} ${row.expected_article}` }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="实际 Top-1" width="165">
+          <el-table-column label="实际 Top-1" width="170">
             <template #default="{ row }">
-              {{ row.actual_refused ? '已拒答' : `${row.top1_doc_code || '-'} ${row.top1_article || ''}` }}
+              <span class="mono">{{ row.actual_refused ? '已拒答' : `${row.top1_doc_code || '-'} ${row.top1_article || ''}` }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="判定" width="80" align="center">
+          <el-table-column label="判定" width="84" align="center">
             <template #default="{ row }">
               <el-tag :type="row.passed ? 'success' : 'danger'" size="small">
                 {{ row.passed ? 'PASS' : 'FAIL' }}
@@ -97,6 +101,10 @@ const currentDetail = ref<any>(null)
 const detailStrategy = ref('hybrid_rerank')
 const chartEl = ref<HTMLElement | null>(null)
 let chartInstance: echarts.ECharts | null = null
+
+function handleResize() {
+  chartInstance?.resize()
+}
 
 const strategyLabels: Record<string, string> = {
   vector_only: '纯向量检索 (vector_only)',
@@ -133,20 +141,37 @@ async function renderChart() {
   }
   const s = currentDetail.value.strategies
   chartInstance.setOption({
-    title: { text: '多检索策略核心质量指标对比 (%)', left: 'left', textStyle: { fontSize: 15 } },
-    tooltip: { trigger: 'axis' },
-    legend: { top: 0, right: 0 },
-    grid: { left: 48, right: 20, bottom: 32, top: 52 },
+    title: {
+      text: '多检索策略核心质量指标对比 (%)',
+      left: 'left',
+      textStyle: { fontSize: 14.5, fontWeight: 600, color: '#141d29' }
+    },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: '#111a26',
+      borderColor: '#111a26',
+      textStyle: { color: '#f6f5f0', fontSize: 12 }
+    },
+    legend: { top: 2, right: 0, textStyle: { color: '#475262', fontSize: 12 } },
+    grid: { left: 48, right: 20, bottom: 32, top: 54 },
     xAxis: {
       type: 'category',
-      data: ['Recall@5', 'Top-1 引用准确', 'RBAC 越权拦截', '无依据拒答率']
+      data: ['Recall@5', 'Top-1 引用准确', 'RBAC 越权拦截', '无依据拒答率'],
+      axisLine: { lineStyle: { color: '#e5e1d8' } },
+      axisLabel: { color: '#475262', fontSize: 12 }
     },
-    yAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
+    yAxis: {
+      type: 'value',
+      max: 100,
+      splitLine: { lineStyle: { color: '#efece4' } },
+      axisLabel: { formatter: '{value}%', color: '#6c7684' }
+    },
     series: [
       {
         name: '纯向量 (vector_only)',
         type: 'bar',
-        itemStyle: { color: '#94a3b8' },
+        barMaxWidth: 26,
+        itemStyle: { color: '#b5afa0', borderRadius: [3, 3, 0, 0] },
         data: [
           s.vector_only?.recall_at_5 ?? 0,
           s.vector_only?.citation_accuracy ?? 0,
@@ -157,7 +182,8 @@ async function renderChart() {
       {
         name: '纯 BM25 (bm25_only)',
         type: 'bar',
-        itemStyle: { color: '#38bdf8' },
+        barMaxWidth: 26,
+        itemStyle: { color: '#0e6b54', borderRadius: [3, 3, 0, 0] },
         data: [
           s.bm25_only?.recall_at_5 ?? 0,
           s.bm25_only?.citation_accuracy ?? 0,
@@ -168,7 +194,8 @@ async function renderChart() {
       {
         name: '混合检索+重排 (hybrid_rerank)',
         type: 'bar',
-        itemStyle: { color: '#1d4ed8' },
+        barMaxWidth: 26,
+        itemStyle: { color: '#1b365d', borderRadius: [3, 3, 0, 0] },
         data: [
           s.hybrid_rerank?.recall_at_5 ?? 0,
           s.hybrid_rerank?.citation_accuracy ?? 0,
@@ -207,8 +234,12 @@ async function triggerRun() {
   }
 }
 
-onMounted(loadRuns)
+onMounted(() => {
+  window.addEventListener('resize', handleResize)
+  loadRuns()
+})
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
   chartInstance?.dispose()
 })
 </script>
@@ -219,47 +250,65 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 16px;
 }
+
 .header-bar {
-  padding: 18px 20px;
+  padding: 18px 22px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
 }
+
 .header-bar h3 {
   margin: 0 0 6px;
+  font-size: 16px;
+  color: var(--ink-primary);
 }
+
 .sub {
   margin: 0;
   font-size: 13px;
-  color: #64748b;
+  color: var(--ink-muted);
 }
+
 .header-actions {
   display: flex;
   gap: 10px;
   align-items: center;
 }
+
 .eval-body {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
-.chart-card, .summary-card, .detail-card {
-  padding: 18px 20px;
+
+.chart-card,
+.summary-card,
+.detail-card {
+  padding: 18px 22px;
 }
-.summary-card h4, .detail-card h4 {
+
+.summary-card h4,
+.detail-card h4 {
   margin: 0 0 12px;
+  font-size: 14.5px;
+  color: var(--ink-primary);
 }
+
 .detail-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
 }
+
 .empty-eval {
   padding: 48px;
   text-align: center;
-  color: #64748b;
+  color: var(--ink-muted);
 }
 </style>

@@ -1,21 +1,25 @@
 <template>
   <div class="rbac-page" v-loading="loading">
-    <!-- 实时「用户 × 制度」权限隔离矩阵 -->
+    <!-- 实时「用户 × 制度」三维访问权限矩阵 -->
     <div class="gov-card section-card">
       <div class="sec-head">
         <div>
           <h3>RBAC 三维访问权限矩阵（用户 × 制度文档）</h3>
           <p class="sec-sub">
-            权限判定公式：<code>ACTIVE &amp;&amp; doc.securityLevel &lt;= user.clearanceLevel &amp;&amp; (ADMIN || doc.dept == ALL || doc.dept == user.dept)</code>，实时下沉至 AI 检索层 Pre-Filtering 执行。
+            下沉判定公式：<code class="md-code">ACTIVE &amp;&amp; doc.securityLevel &lt;= user.clearanceLevel &amp;&amp; (ADMIN || doc.dept == ALL || doc.dept == user.dept)</code>
           </p>
         </div>
-        <el-button type="primary" @click="createVisible = true">+ 新增用户账号</el-button>
+        <el-button type="primary" @click="createVisible = true">新增用户账号</el-button>
       </div>
 
       <el-table :data="matrixRows" border stripe size="small">
-        <el-table-column prop="username" label="账号" width="120" fixed />
+        <el-table-column prop="username" label="账号" width="120" fixed>
+          <template #default="{ row }">
+            <span class="mono">{{ row.username }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="displayName" label="姓名" width="150" fixed />
-        <el-table-column label="角色 / 部门 / 密级" width="240" fixed>
+        <el-table-column label="角色 / 部门 / 密级" width="248" fixed>
           <template #default="{ row }">
             <div class="perm-inline">
               <el-tag size="small" effect="plain">{{ row.role }}</el-tag>
@@ -29,31 +33,28 @@
           v-for="doc in matrixDocs"
           :key="doc.id"
           :label="`${doc.docCode} (${doc.securityCode})`"
-          min-width="180"
+          min-width="186"
           align="center"
         >
           <template #header>
             <div class="col-doc-head">
-              <div>{{ doc.docCode }}</div>
+              <div class="mono">{{ doc.docCode }}</div>
               <div class="col-doc-sub">{{ short(doc.title) }} · {{ doc.departmentLabel }}</div>
             </div>
           </template>
           <template #default="{ row }">
-            <el-tag
-              v-if="row.access?.[String(doc.id)]?.allowed"
-              type="success"
-              size="small"
-              effect="light"
-            >
-              ✓ 允许检索
-            </el-tag>
-            <el-tag v-else type="danger" size="small" effect="plain">
-              ✕ {{ row.access?.[String(doc.id)]?.reason || '拒绝' }}
-            </el-tag>
+            <span v-if="row.access?.[String(doc.id)]?.allowed" class="perm-cell perm-allow">
+              <svg class="ui-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              允许检索
+            </span>
+            <span v-else class="perm-cell perm-deny">
+              <svg class="ui-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              {{ row.access?.[String(doc.id)]?.reason || '拒绝' }}
+            </span>
           </template>
         </el-table-column>
 
-        <el-table-column label="动态调整" width="110" fixed="right" align="center">
+        <el-table-column label="动态调整" width="105" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openEdit(row)">调整权限</el-button>
           </template>
@@ -62,7 +63,7 @@
     </div>
 
     <!-- 新增用户弹窗 -->
-    <el-dialog v-model="createVisible" title="新增系统用户（支持自定义角色与密级）" width="460px">
+    <el-dialog v-model="createVisible" title="新增系统用户（自定义角色与密级）" width="460px">
       <el-form :model="createForm" label-width="90px">
         <el-form-item label="登录账号" required>
           <el-input v-model="createForm.username" placeholder="例如 sec_wang" />
@@ -216,9 +217,11 @@ onMounted(loadMatrix)
   flex-direction: column;
   gap: 16px;
 }
+
 .section-card {
-  padding: 20px;
+  padding: 20px 22px;
 }
+
 .sec-head {
   display: flex;
   justify-content: space-between;
@@ -227,25 +230,55 @@ onMounted(loadMatrix)
   gap: 16px;
   flex-wrap: wrap;
 }
+
 .sec-head h3 {
   margin: 0 0 6px;
+  font-size: 16px;
+  color: var(--ink-primary);
 }
+
 .sec-sub {
   margin: 0;
   font-size: 12.5px;
-  color: #64748b;
+  color: var(--ink-muted);
 }
+
 .perm-inline {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
+
 .col-doc-head {
-  line-height: 1.35;
+  line-height: 1.4;
 }
+
 .col-doc-sub {
   font-size: 11px;
   font-weight: 400;
-  color: #64748b;
+  color: var(--ink-muted);
+}
+
+.perm-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  border: 1px solid;
+}
+
+.perm-allow {
+  background: var(--jade-tint);
+  border-color: var(--jade-border);
+  color: var(--jade);
+}
+
+.perm-deny {
+  background: var(--cinnabar-tint);
+  border-color: var(--cinnabar-border);
+  color: var(--cinnabar);
 }
 </style>

@@ -16,15 +16,19 @@
       </div>
     </div>
 
-    <el-alert
-      type="info"
-      :closable="false"
-      style="margin-bottom: 14px"
-      :title="`权限隔离说明：当前账号（${auth.user?.displayName}，密级 ${auth.user?.clearanceLabel}）仅展示并允许检索有权限的制度文档。`"
-    />
+    <div class="scope-banner">
+      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>
+        <strong>权限隔离说明：</strong>当前账号（{{ auth.user?.displayName }} · {{ auth.user?.clearanceLabel }}）仅展示并允许检索有权限的制度文档，变更状态将自动递增语料版本号并刷新缓存。
+      </span>
+    </div>
 
     <el-table :data="docs" v-loading="loading" stripe border>
-      <el-table-column prop="docCode" label="制度编号" width="160" />
+      <el-table-column prop="docCode" label="制度编号" width="165">
+        <template #default="{ row }">
+          <span class="mono">{{ row.docCode }}</span>
+        </template>
+      </el-table-column>
       <el-table-column prop="title" label="制度全称" min-width="240" />
       <el-table-column prop="departmentLabel" label="归属部门" width="130" />
       <el-table-column label="安全密级" width="145">
@@ -42,7 +46,11 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="effectiveDate" label="生效日期" width="115" />
+      <el-table-column prop="effectiveDate" label="生效日期" width="115">
+        <template #default="{ row }">
+          <span class="mono">{{ row.effectiveDate || '-' }}</span>
+        </template>
+      </el-table-column>
       <el-table-column label="操作" width="270" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" size="small" @click="openFullReader(row)">全文阅读</el-button>
@@ -107,22 +115,25 @@
       </template>
     </el-dialog>
 
-    <!-- 制度全文阅读抽屉 -->
-    <el-drawer v-model="fullReaderVisible" :title="`制度全文 · ${fullReaderDoc?.title || ''}`" size="50%">
-      <div v-if="fullReaderDoc" style="white-space: pre-wrap; line-height: 1.85; font-size: 14px; color: #1e293b">
-        {{ fullReaderDoc.contentText }}
+    <!-- 红头制度全文阅读抽屉 -->
+    <el-drawer v-model="fullReaderVisible" title="授权制度全文阅览" size="50%">
+      <div v-if="fullReaderDoc" class="reader-sheet">
+        <div class="reader-code mono">{{ fullReaderDoc.docCode }}</div>
+        <h2 class="reader-title">{{ fullReaderDoc.title }}</h2>
+        <div class="red-header-rule" style="margin: 12px 0 16px"></div>
+        <div class="reader-body">{{ fullReaderDoc.contentText }}</div>
       </div>
     </el-drawer>
 
     <!-- 切片预览抽屉 -->
     <el-drawer v-model="chunkDrawerVisible" :title="`条款切片预览 · ${currentDocTitle}`" size="48%">
-      <div v-if="chunksLoading" style="padding: 20px">加载中...</div>
+      <div v-if="chunksLoading" style="padding: 20px; color: var(--ink-muted)">加载中...</div>
       <div v-else class="chunk-list">
         <div v-for="c in chunks" :key="c.chunkId" class="chunk-item">
           <div class="chunk-meta">
             <el-tag size="small">{{ c.articleNo || '#' + c.chunkIndex }}</el-tag>
             <span class="chunk-chap">{{ c.chapter }}</span>
-            <span class="chunk-id">{{ c.chunkId }}</span>
+            <span class="chunk-id mono">{{ c.chunkId }}</span>
           </div>
           <div class="chunk-body">{{ c.content }}</div>
         </div>
@@ -254,8 +265,9 @@ onMounted(loadDocs)
 
 <style scoped>
 .page-card {
-  padding: 20px;
+  padding: 20px 22px;
 }
+
 .toolbar {
   display: flex;
   justify-content: space-between;
@@ -264,27 +276,77 @@ onMounted(loadDocs)
   flex-wrap: wrap;
   gap: 10px;
 }
-.filters, .actions {
+
+.filters,
+.actions {
   display: flex;
   align-items: center;
   gap: 10px;
 }
+
+.scope-banner {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  background: var(--indigo-tint);
+  border: 1px solid var(--indigo-border);
+  border-radius: var(--radius-sm);
+  color: var(--indigo);
+  font-size: 13px;
+}
+
 .file-tip {
   font-size: 12px;
-  color: #64748b;
+  color: var(--ink-muted);
   margin-top: 4px;
 }
+
+.reader-sheet {
+  padding: 4px 6px 24px;
+}
+
+.reader-code {
+  text-align: center;
+  font-size: 12px;
+  color: var(--cinnabar);
+  letter-spacing: 0.06em;
+  margin-bottom: 6px;
+}
+
+.reader-title {
+  text-align: center;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  margin: 0;
+  color: var(--ink-primary);
+}
+
+.reader-body {
+  white-space: pre-wrap;
+  line-height: 1.9;
+  font-size: 14px;
+  color: var(--ink-primary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 18px 22px;
+}
+
 .chunk-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
+
 .chunk-item {
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 12px;
-  background: #f8fafc;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  background: var(--bg-subtle);
 }
+
 .chunk-meta {
   display: flex;
   align-items: center;
@@ -292,18 +354,21 @@ onMounted(loadDocs)
   margin-bottom: 8px;
   font-size: 12px;
 }
+
 .chunk-chap {
-  color: #334155;
+  color: var(--ink-primary);
   font-weight: 500;
 }
+
 .chunk-id {
   margin-left: auto;
-  color: #94a3b8;
+  color: var(--ink-muted);
 }
+
 .chunk-body {
   font-size: 13px;
-  line-height: 1.7;
-  color: #1e293b;
+  line-height: 1.72;
+  color: var(--ink-secondary);
   white-space: pre-wrap;
 }
 </style>

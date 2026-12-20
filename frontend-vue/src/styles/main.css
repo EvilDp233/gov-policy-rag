@@ -1,81 +1,310 @@
+:root {
+  /* Core Palette: 朱印典册 · Archival Seal & Ledger */
+  --bg-canvas: #f6f5f0;
+  --bg-surface: #ffffff;
+  --bg-recessed: #efece4;
+  --bg-subtle: #f9f8f4;
+
+  --shell-ink: #111a26;
+  --shell-ink-elevated: #192638;
+  --shell-border: rgba(235, 228, 214, 0.1);
+  --shell-text: #ebe8df;
+  --shell-muted: #8b98ab;
+
+  --ink-primary: #141d29;
+  --ink-secondary: #475262;
+  --ink-muted: #6c7684;
+
+  --border-hairline: #e5e1d8;
+  --border-strong: #cfc9bc;
+
+  --indigo: #1b365d;
+  --indigo-deep: #122645;
+  --indigo-tint: #ebf0f7;
+  --indigo-border: #c5d4e8;
+
+  --cinnabar: #b42318;
+  --cinnabar-deep: #911b12;
+  --cinnabar-tint: #fdf1f0;
+  --cinnabar-border: #f2c4bf;
+
+  --jade: #0e6b54;
+  --jade-tint: #ecf7f3;
+  --jade-border: #b6ded2;
+
+  --ochre: #9a5b13;
+  --ochre-tint: #fdf6ea;
+  --ochre-border: #ebd0a3;
+
+  --font-serif: 'Songti SC', 'STSong', 'Noto Serif SC', 'SimSun', Georgia, serif;
+  --font-sans: 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, 'Courier New', monospace;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --shadow-rest: 0 1px 2px rgba(17, 26, 38, 0.04);
+  --shadow-lift: 0 8px 24px -6px rgba(17, 26, 38, 0.1);
+  --ease-operate: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Global Element Plus Semantic Overrides */
+  --el-color-primary: #1b365d;
+  --el-color-primary-light-3: #3e5b85;
+  --el-color-primary-light-5: #6a83a8;
+  --el-color-primary-light-7: #9cb0cc;
+  --el-color-primary-light-8: #c5d4e8;
+  --el-color-primary-light-9: #ebf0f7;
+  --el-color-primary-dark-2: #122645;
+
+  --el-color-success: #0e6b54;
+  --el-color-success-light-9: #ecf7f3;
+  --el-color-warning: #9a5b13;
+  --el-color-warning-light-9: #fdf6ea;
+  --el-color-danger: #b42318;
+  --el-color-danger-light-9: #fdf1f0;
+  --el-color-info: #5c6675;
+  --el-color-info-light-9: #f3f1eb;
+
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f6f5f0;
+  --el-fill-color-light: #f5f3ee;
+  --el-fill-color-lighter: #faf9f5;
+  --el-border-color: #e5e1d8;
+  --el-border-color-light: #ebe7de;
+  --el-border-color-lighter: #f1eee7;
+  --el-border-color-hover: #cfc9bc;
+
+  --el-text-color-primary: #141d29;
+  --el-text-color-regular: #374151;
+  --el-text-color-secondary: #6c7684;
+  --el-text-color-placeholder: #8e96a3;
+
+  --el-border-radius-base: 6px;
+  --el-border-radius-small: 4px;
+  --el-font-family: var(--font-sans);
+}
+
 * {
   box-sizing: border-box;
 }
 
-html, body, #app {
+html,
+body,
+#app {
   margin: 0;
   padding: 0;
   height: 100%;
-  font-family: 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background-color: #f4f6fa;
-  color: #1e293b;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  caret-color: var(--indigo);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
+::selection {
+  background: rgba(27, 54, 93, 0.16);
+  color: var(--ink-primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Refined scrollbars matched to warm archival surfaces */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d2cdc0;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #b5afa0;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* Primary archival surface card */
 .gov-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-rest);
 }
 
+/* Signature red-header double hairline rule (红头典章双线) */
+.red-header-rule {
+  height: 5px;
+  border-top: 2px solid var(--cinnabar);
+  border-bottom: 1px solid rgba(180, 35, 24, 0.45);
+  width: 100%;
+}
+
+/* Security Clearance Rectangular Stamps (密级印鉴) */
 .security-badge-1 {
-  background: #ecfdf5 !important;
-  color: #047857 !important;
-  border-color: #a7f3d0 !important;
+  background: var(--jade-tint) !important;
+  color: var(--jade) !important;
+  border: 1px solid var(--jade-border) !important;
+  border-radius: var(--radius-xs) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
 }
 
 .security-badge-2 {
-  background: #eff6ff !important;
-  color: #1d4ed8 !important;
-  border-color: #bfdbfe !important;
+  background: var(--indigo-tint) !important;
+  color: var(--indigo) !important;
+  border: 1px solid var(--indigo-border) !important;
+  border-radius: var(--radius-xs) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
 }
 
 .security-badge-3 {
-  background: #fef2f2 !important;
-  color: #b91c1c !important;
-  border-color: #fecaca !important;
+  background: var(--cinnabar-tint) !important;
+  color: var(--cinnabar) !important;
+  border: 1px solid var(--cinnabar-border) !important;
+  border-radius: var(--radius-xs) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
 }
 
-.md-h2 {
-  font-size: 16px;
-  font-weight: 700;
-  margin: 8px 0 6px;
-  color: #0f172a;
+/* Element Plus table & control archival refinement */
+.el-table {
+  --el-table-header-bg-color: #f5f3ee;
+  --el-table-header-text-color: #364152;
+  --el-table-row-hover-bg-color: #faf9f5;
+  --el-table-border-color: #e5e1d8;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
 }
+
+.el-table th.el-table__cell {
+  font-weight: 600;
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+}
+
+.el-button {
+  transition: background-color 160ms var(--ease-operate), border-color 160ms var(--ease-operate), color 160ms var(--ease-operate);
+  font-weight: 500;
+}
+
+.el-tag {
+  border-radius: var(--radius-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.el-dialog {
+  border-radius: var(--radius-lg) !important;
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-lift) !important;
+}
+
+.el-drawer__header {
+  margin-bottom: 12px !important;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-hairline);
+  color: var(--ink-primary) !important;
+  font-weight: 600;
+}
+
+/* Rendered Markdown prose inside Compliance Answers */
+.md-h2 {
+  font-family: var(--font-serif);
+  font-size: 16.5px;
+  font-weight: 700;
+  margin: 12px 0 6px;
+  color: var(--ink-primary);
+}
+
 .md-h3 {
   font-size: 14.5px;
   font-weight: 700;
-  margin: 10px 0 6px;
-  color: #1e3a8a;
+  margin: 12px 0 6px;
+  color: var(--indigo);
 }
+
 .md-p {
-  margin: 5px 0;
-  line-height: 1.7;
+  margin: 6px 0;
+  line-height: 1.72;
+  max-width: 72ch;
 }
+
 .md-quote {
-  margin: 8px 0;
-  padding: 10px 12px;
-  background: #f8fafc;
-  border-left: 3.5px solid #2563eb;
-  border-radius: 0 6px 6px 0;
-  color: #334155;
-  line-height: 1.7;
+  margin: 10px 0;
+  padding: 10px 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  color: var(--ink-secondary);
+  line-height: 1.72;
 }
+
 .md-ul {
   margin: 6px 0;
   padding-left: 20px;
-  line-height: 1.7;
+  line-height: 1.72;
 }
+
 .md-code {
-  background: #e2e8f0;
-  color: #0f172a;
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-family: Consolas, monospace;
-  font-size: 12.5px;
+  background: var(--bg-recessed);
+  color: var(--ink-primary);
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
+
 .md-hr {
   border: none;
-  border-top: 1px dashed #cbd5e1;
-  margin: 10px 0;
+  border-top: 1px solid var(--border-hairline);
+  margin: 12px 0;
+}
+
+/* Consistent inline SVG icon utility */
+.ui-ico {
+  width: 15px;
+  height: 15px;
+  display: inline-block;
+  vertical-align: -2.5px;
+  flex-shrink: 0;
+}
+
+.ui-ico-sm {
+  width: 13px;
+  height: 13px;
+  display: inline-block;
+  vertical-align: -2px;
+  flex-shrink: 0;
 }

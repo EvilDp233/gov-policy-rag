@@ -1,11 +1,11 @@
 <template>
   <div class="settings-page" v-loading="loading">
-    <div class="gov-card cfg-card">
+    <section class="gov-card cfg-card">
       <div class="cfg-head">
         <div>
           <h3>统一 LLM 适配器与合规拒答策略配置</h3>
           <p class="cfg-sub">
-            支持在线热切换云端 OpenAI 兼容 API（DeepSeek / 通义千问 / Gemini）、本地私有化 Ollama（数据不出域）或离线原文溯源模式，无需重启服务。
+            在线热切换云端 OpenAI 兼容 API（DeepSeek / 通义千问 / Gemini）、本地私有化 Ollama（数据不出域）或离线原文溯源模式；保存后自动刷新权限隔离缓存。
           </p>
         </div>
         <div class="head-btns">
@@ -19,10 +19,10 @@
         :type="testResult.ok ? 'success' : 'warning'"
         :title="`连通性检测 (${testResult.provider})：${testResult.message}`"
         show-icon
-        style="margin-bottom: 16px"
+        style="margin-bottom: 18px"
       />
 
-      <el-form :model="form" label-width="140px" style="max-width: 720px">
+      <el-form :model="form" label-width="148px" style="max-width: 740px">
         <el-form-item label="推理通道模式">
           <el-radio-group v-model="form.llmProvider">
             <el-radio-button value="openai_compat">云端 OpenAI 兼容 API</el-radio-button>
@@ -33,9 +33,11 @@
 
         <template v-if="form.llmProvider === 'openai_compat'">
           <el-form-item label="快捷厂商预设">
-            <el-button size="small" plain @click="applyPreset('deepseek')">DeepSeek</el-button>
-            <el-button size="small" plain @click="applyPreset('qwen')">通义千问 (DashScope)</el-button>
-            <el-button size="small" plain @click="applyPreset('gemini')">Gemini OpenAI 兼容</el-button>
+            <div class="preset-row">
+              <el-button size="small" plain @click="applyPreset('deepseek')">DeepSeek</el-button>
+              <el-button size="small" plain @click="applyPreset('qwen')">通义千问 (DashScope)</el-button>
+              <el-button size="small" plain @click="applyPreset('gemini')">Gemini OpenAI 兼容</el-button>
+            </div>
           </el-form-item>
           <el-form-item label="API Base URL">
             <el-input v-model="form.llmBaseUrl" placeholder="https://api.deepseek.com/v1" />
@@ -48,7 +50,7 @@
               v-model="form.llmApiKey"
               type="password"
               show-password
-              :placeholder="maskedKey ? `已配置 (${maskedKey})，留空保持不变` : '填入 API Key（仅保存在当前运行内存，不落 Git）'"
+              :placeholder="maskedKey ? `已配置 (${maskedKey})，留空保持不变` : '填入 API Key（仅保存在本地 .env，不落 Git）'"
             />
           </el-form-item>
         </template>
@@ -72,21 +74,21 @@
             <el-radio-button value="high">高（深度 4x）</el-radio-button>
           </el-radio-group>
           <div class="field-hint">
-            对应 DeepSeek 思考推理预算（<code>reasoning_effort</code> + <code>max_tokens</code> + 检索切片数）：关闭=900 tok / 低=1400 tok / 中=2600 tok / 高=4096 tok + 多条款交叉核验。问答页仍可按单次提问自由切换。
+            对应 DeepSeek 思考推理预算（<code class="md-code">reasoning_effort</code> + <code class="md-code">max_tokens</code> + 检索切片数）：关闭 900 tok / 低 1400 tok / 中 2600 tok / 高 4096 tok。问答页仍可按单次提问自由切换。
           </div>
         </el-form-item>
 
         <el-form-item label="合规拒答置信度阈值">
-          <div style="width: 100%; display: flex; align-items: center; gap: 16px">
+          <div class="slider-row">
             <el-slider v-model="form.refusalThreshold" :min="0.15" :max="0.75" :step="0.01" style="flex: 1" />
-            <el-tag type="primary">{{ (form.refusalThreshold * 100).toFixed(0) }}%</el-tag>
+            <span class="threshold-badge mono num">{{ (form.refusalThreshold * 100).toFixed(0) }}%</span>
           </div>
           <div class="field-hint">
             推荐值 <strong>45%</strong>：低于该置信度的查询将被强制拒答，防止跨密级越权或库外问题诱发大模型幻觉。
           </div>
         </el-form-item>
       </el-form>
-    </div>
+    </section>
   </div>
 </template>
 
@@ -181,31 +183,66 @@ onMounted(loadConfig)
 
 <style scoped>
 .cfg-card {
-  padding: 22px 24px;
+  padding: 22px 26px;
 }
+
 .cfg-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 16px;
+  padding-bottom: 18px;
   margin-bottom: 20px;
+  border-bottom: 1px solid var(--border-hairline);
   flex-wrap: wrap;
 }
+
 .cfg-head h3 {
   margin: 0 0 6px;
+  font-size: 16px;
+  color: var(--ink-primary);
 }
+
 .cfg-sub {
   margin: 0;
   font-size: 13px;
-  color: #64748b;
+  color: var(--ink-muted);
 }
+
 .head-btns {
   display: flex;
   gap: 10px;
 }
+
+.preset-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.slider-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.threshold-badge {
+  min-width: 52px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--indigo);
+  background: var(--indigo-tint);
+  border: 1px solid var(--indigo-border);
+  border-radius: var(--radius-xs);
+  padding: 3px 8px;
+}
+
 .field-hint {
   font-size: 12px;
-  color: #64748b;
-  margin-top: 4px;
+  color: var(--ink-muted);
+  margin-top: 6px;
+  line-height: 1.6;
 }
 </style>
