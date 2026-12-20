@@ -214,9 +214,13 @@ onMounted(() => {
   padding: 18px 20px;
 }
 
-.ak-butter { background: var(--butter-tint); border-color: var(--butter-border); }
-.ak-rose { background: var(--rose-tint); border-color: var(--rose-border); }
-.ak-mint { background: var(--mint-tint); border-color: var(--mint-border); }
+.ak-butter { background: var(--bg-surface); border-color: var(--border-caramel); }
+.ak-rose { background: var(--bg-surface); border-color: var(--border-caramel); }
+.ak-mint { background: var(--bg-surface); border-color: var(--border-caramel); }
+
+:global(html[data-theme='storybook']) .ak-butter { background: var(--butter-tint); border-color: var(--butter-border); }
+:global(html[data-theme='storybook']) .ak-rose { background: var(--rose-tint); border-color: var(--rose-border); }
+:global(html[data-theme='storybook']) .ak-mint { background: var(--mint-tint); border-color: var(--mint-border); }
 
 .ak-label {
   font-size: 12.5px;

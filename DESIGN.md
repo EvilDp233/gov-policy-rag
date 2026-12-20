@@ -96,6 +96,18 @@ Every workspace rests on a sunlit peach-cream dotted notebook canvas (`#FCF3E6`)
 - Soft pastel semantic wells (mint `#E5F6EC`, butter `#FFF4D1`, peach `#FFEDE0`, lavender `#F2EBFF`, rose `#FFECEB`) paired with warm cocoa-espresso text (`#3D2C22` / `#7A6355`)—never harsh cold black or sterile gray.
 - Playful clay-3D tilted brand emblem with golden four-point sparkles and airy light cream navigation sidebar.
 
+## Multi-Theme Modes (3-Way Live Switcher)
+
+To suit long-session enterprise web usage as well as showcase demos, GovPolicyRAG ships with a zero-FOUC **3-Mode Theme Switcher** (`ThemeSwitcher.vue` in Topbar & Login page, persisted via Pinia `useThemeStore` under `localStorage['govrag_ui_theme']`, applied to `html[data-theme="<mode>"]` before mount):
+
+| Mode | Label | Aesthetic Direction | Canvas & Surface | Primary Accent | Best For |
+| --- | --- | --- | --- | --- | --- |
+| `clean` *(default)* | **浅色** (Clean Light) | Minimal monochrome-slate web workbench (Notion/Claude clarity) | `#F5F7FA` flat canvas, `#FFFFFF` `14px` cards, subtle `1px` borders, zero polka dots | `#254673` restrained slate-indigo, `8px` standard web buttons | Daily reading, enterprise demos, low visual distraction |
+| `dark` | **深色** (Eye-Care Dark) | Low-glare slate-charcoal dark mode with native Element Plus dark CSS vars (`html.dark`) | `#12151B` deep ground, `#191E27` cards, `#2A3241` borders, `#E4E9F2` warm off-white ink | `#6098D8` calm blue-teal + desaturated semantic tints | Nighttime / extended reading without harsh white glare |
+| `storybook` | **绘本** (Storybook Pastel) | Warm "奶油手账绘本" tactile stationery workbench detailed below | `#FCF3E6` dotted notebook canvas, `#FFFDF9` `20-22px` plush cards, caramel borders | `#DF6A45` coral terracotta + `#FCE7AE` honey-butter 3D pills | Warm, friendly, high-delight interactive showcase |
+
+All ECharts visualizations (`DashboardView.vue`, `EvaluationView.vue`) observe `theme.mode` and re-render cleanly with `setOption(option, true)` so legends, rings, tooltips, and gridlines always match the active theme with WCAG AA contrast.
+
 ## Colors
 
 Warm, storybook-soft, pastel-coded, and high-contrast against roasted cocoa ink (`#3D2C22`).

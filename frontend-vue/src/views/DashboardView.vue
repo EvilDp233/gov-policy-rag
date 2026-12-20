@@ -1,13 +1,13 @@
 <template>
   <div class="dash-page" v-loading="loading">
-    <!-- 顶部绘本工作台标题栏 + 右侧暖金胶囊状态条 -->
+    <!-- 顶部工作台标题栏 + 右侧状态条 -->
     <section class="story-header">
       <div class="header-left">
-        <BrandSeal :size="48" />
+        <BrandSeal :size="44" />
         <div>
           <div class="header-title-row">
             <h2>合规审稽工作台 · {{ auth.user?.displayName }}</h2>
-            <svg class="sparkle-star" viewBox="0 0 24 24" fill="#F2B93B" aria-hidden="true">
+            <svg v-if="theme.mode === 'storybook'" class="sparkle-star" viewBox="0 0 24 24" fill="#F2B93B" aria-hidden="true">
               <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
             </svg>
           </div>
@@ -19,12 +19,12 @@
 
       <div class="header-status-box">
         <div class="status-pill">
-          <svg class="star-mini" viewBox="0 0 24 24" fill="#E89A2D" aria-hidden="true">
+          <svg class="star-mini" viewBox="0 0 24 24" :fill="theme.mode === 'storybook' ? '#E89A2D' : 'var(--mint)'" aria-hidden="true">
             <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
           </svg>
           <span class="num">4 / 4 防护就绪</span>
         </div>
-        <div class="segment-bars" aria-hidden="true">
+        <div class="segment-bars" :class="`seg-theme-${theme.mode}`" aria-hidden="true">
           <span class="seg seg-1"></span>
           <span class="seg seg-2"></span>
           <span class="seg seg-3"></span>
@@ -34,7 +34,7 @@
       </div>
     </section>
 
-    <!-- ① 走完核心合规卡片组（复刻绘本手账卡片：薄荷内嵌预览窗 + 彩色小标签 + 弹簧悬浮） -->
+    <!-- ① 核心合规状态与快捷入口卡片组 -->
     <section class="section-wrap">
       <div class="section-heading">
         <div class="sec-left">
@@ -52,7 +52,7 @@
           </div>
           <h3 class="fc-title">制度知识库</h3>
           <span class="fc-tag tag-butter">查哪些制度</span>
-          <div class="fc-well well-mint">
+          <div class="fc-well">
             <div class="well-big num">{{ kpis.visibleDocCount }} / {{ kpis.totalDocCount }} 份</div>
             <div class="well-desc num">已就绪条款切片 {{ kpis.visibleChunkCount }} 条，严格按密级过滤</div>
           </div>
@@ -69,7 +69,7 @@
           </div>
           <h3 class="fc-title">合规智能问答</h3>
           <span class="fc-tag tag-peach">问条款溯源</span>
-          <div class="fc-well well-mint">
+          <div class="fc-well">
             <div class="well-big num">{{ kpis.totalQueries }} 次问答</div>
             <div class="well-desc num">平均耗时 {{ kpis.avgLatencyMs }} ms · 累计 {{ kpis.totalTokens || 0 }} tok</div>
           </div>
@@ -86,7 +86,7 @@
           </div>
           <h3 class="fc-title">脱敏与风控拦截</h3>
           <span class="fc-tag tag-mint">防泄露防幻觉</span>
-          <div class="fc-well well-mint">
+          <div class="fc-well">
             <div class="well-big num">{{ kpis.desensitizedCount }} 脱敏 · {{ kpis.refusedCount }} 拦截</div>
             <div class="well-desc">5 类个人敏感明文零出域，支持合同红线双引擎排雷</div>
           </div>
@@ -103,7 +103,7 @@
           </div>
           <h3 class="fc-title">质量复核闭环</h3>
           <span class="fc-tag tag-lavender">持续优化</span>
-          <div class="fc-well well-mint">
+          <div class="fc-well">
             <div class="well-big num">{{ kpis.feedbackUp }} 准确 / {{ kpis.feedbackDown }} 纠错</div>
             <div class="well-desc">每条问答支持一键点踩备注，自动沉淀至安全审计台账</div>
           </div>
@@ -115,11 +115,11 @@
       </div>
     </section>
 
-    <!-- ② FinOps 权限隔离缓存与慢查询操作条（复刻截图“✦ 模板与数据”条） -->
+    <!-- ② FinOps 权限隔离缓存与慢查询操作条 -->
     <section class="gov-card finops-panel">
       <div class="fp-top">
         <div class="fp-title">
-          <svg class="diamond-star" viewBox="0 0 24 24" fill="#DF6A45" aria-hidden="true">
+          <svg class="diamond-star" viewBox="0 0 24 24" fill="var(--coral)" aria-hidden="true">
             <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
           </svg>
           <span>FinOps 权限隔离缓存与慢查询可观测性</span>
@@ -167,7 +167,7 @@
       </div>
     </section>
 
-    <!-- ③ 柔和粉彩趋势图表区 -->
+    <!-- ③ 趋势与密级图表区（实时响应三主题切换） -->
     <section class="chart-grid">
       <div class="gov-card chart-box">
         <div ref="trendChartEl" style="width: 100%; height: 274px"></div>
@@ -205,7 +205,7 @@
           <el-button link type="primary" @click="router.push('/chat')">进入对话台 →</el-button>
         </div>
         <div v-if="recentSessions.length === 0" class="empty-tip">
-          还没有历史会话呢，点击上方“发起合规问答”开启第一次合规探索吧！
+          暂无历史会话，点击上方“发起合规问答”开启首次检索与多轮追问。
         </div>
         <div v-else class="ledger-rows">
           <div
@@ -224,16 +224,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import * as echarts from 'echarts'
 import { ElMessage } from 'element-plus'
 import BrandSeal from '@/components/BrandSeal.vue'
 import { cacheApi, dashboardApi } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import { useThemeStore } from '@/stores/theme'
 
 const router = useRouter()
 const auth = useAuthStore()
+const theme = useThemeStore()
 const loading = ref(false)
 const clearingCache = ref(false)
 const overview = ref<any>(null)
@@ -277,6 +279,55 @@ function formatTime(v: string) {
   return v ? String(v).replace('T', ' ').slice(0, 16) : ''
 }
 
+function getChartTheme() {
+  if (theme.mode === 'dark') {
+    return {
+      title: '#e4e9f2',
+      sub: '#8c98ab',
+      axisLine: '#2e3748',
+      splitLine: '#232a38',
+      tooltipBg: '#0e1117',
+      tooltipText: '#e4e9f2',
+      line: '#6098d8',
+      areaTop: 'rgba(96, 152, 216, 0.25)',
+      areaBot: 'rgba(96, 152, 216, 0.02)',
+      bar: '#e5a96b',
+      pieBorder: '#191e27',
+      pieColors: ['#5bc899', '#6098d8', '#ee7d78']
+    }
+  }
+  if (theme.mode === 'clean') {
+    return {
+      title: '#18202c',
+      sub: '#6c7a8e',
+      axisLine: '#e4e7ed',
+      splitLine: '#f0f2f5',
+      tooltipBg: '#18202c',
+      tooltipText: '#ffffff',
+      line: '#254673',
+      areaTop: 'rgba(37, 70, 115, 0.14)',
+      areaBot: 'rgba(37, 70, 115, 0.01)',
+      bar: '#be2e2a',
+      pieBorder: '#ffffff',
+      pieColors: ['#166f4c', '#254673', '#be2e2a']
+    }
+  }
+  return {
+    title: '#3d2c22',
+    sub: '#8c7364',
+    axisLine: '#efe0cc',
+    splitLine: '#f5eadb',
+    tooltipBg: '#3d2c22',
+    tooltipText: '#fffdf9',
+    line: '#df6a45',
+    areaTop: 'rgba(223, 106, 69, 0.24)',
+    areaBot: 'rgba(252, 231, 174, 0.03)',
+    bar: '#f0b865',
+    pieBorder: '#fffdf9',
+    pieColors: ['#2ea376', '#f2a950', '#df6a45']
+  }
+}
+
 async function loadOverview() {
   loading.value = true
   try {
@@ -300,59 +351,60 @@ async function handleClearCache() {
 
 async function renderCharts() {
   await nextTick()
+  const ct = getChartTheme()
   if (trendChartEl.value && overview.value?.trend) {
     if (!trendChart) trendChart = echarts.init(trendChartEl.value)
     const t = overview.value.trend
     trendChart.setOption({
       title: {
         text: '近 7 日合规问答与拦截趋势',
-        textStyle: { fontSize: 14.5, fontWeight: 700, color: '#3d2c22' }
+        textStyle: { fontSize: 14.5, fontWeight: 700, color: ct.title }
       },
       tooltip: {
         trigger: 'axis',
-        backgroundColor: '#3d2c22',
-        borderColor: '#3d2c22',
-        textStyle: { color: '#fffdf9', fontSize: 12 }
+        backgroundColor: ct.tooltipBg,
+        borderColor: ct.tooltipBg,
+        textStyle: { color: ct.tooltipText, fontSize: 12 }
       },
-      legend: { right: 0, top: 2, textStyle: { color: '#7a6355', fontSize: 12 } },
+      legend: { right: 0, top: 2, textStyle: { color: ct.sub, fontSize: 12 } },
       grid: { left: 38, right: 16, bottom: 28, top: 48 },
       xAxis: {
         type: 'category',
         data: t.dates,
-        axisLine: { lineStyle: { color: '#efe0cc' } },
-        axisLabel: { color: '#8c7364', fontSize: 11.5 }
+        axisLine: { lineStyle: { color: ct.axisLine } },
+        axisLabel: { color: ct.sub, fontSize: 11.5 }
       },
       yAxis: {
         type: 'value',
         minInterval: 1,
-        splitLine: { lineStyle: { color: '#f5eadb', type: 'dashed' } },
-        axisLabel: { color: '#8c7364', fontSize: 11.5 }
+        splitLine: { lineStyle: { color: ct.splitLine, type: 'dashed' } },
+        axisLabel: { color: ct.sub, fontSize: 11.5 }
       },
       series: [
         {
           name: '总问答量',
           type: 'line',
-          smooth: 0.38,
-          symbolSize: 7,
-          lineStyle: { width: 2.8, color: '#df6a45' },
+          smooth: 0.35,
+          symbolSize: 6,
+          lineStyle: { width: 2.5, color: ct.line },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(223, 106, 69, 0.24)' },
-              { offset: 1, color: 'rgba(252, 231, 174, 0.03)' }
+              { offset: 0, color: ct.areaTop },
+              { offset: 1, color: ct.areaBot }
             ])
           },
-          itemStyle: { color: '#df6a45', borderWidth: 2, borderColor: '#fffdf9' },
+          itemStyle: { color: ct.line, borderWidth: 2, borderColor: ct.pieBorder },
           data: t.total
         },
         {
           name: '合规拒答 / 拦截',
           type: 'bar',
           barMaxWidth: 18,
-          itemStyle: { color: '#f0b865', borderRadius: [8, 8, 2, 2] },
+          itemStyle: { color: ct.bar, borderRadius: [6, 6, 2, 2] },
           data: t.refused
         }
       ]
-    })
+    }, true)
   }
   if (pieChartEl.value && overview.value?.securityDistribution) {
     if (!pieChart) pieChart = echarts.init(pieChartEl.value)
@@ -363,7 +415,7 @@ async function renderCharts() {
       title: [
         {
           text: '当前授权制度密级结构',
-          textStyle: { fontSize: 14.5, fontWeight: 700, color: '#3d2c22' }
+          textStyle: { fontSize: 14.5, fontWeight: 700, color: ct.title }
         },
         {
           text: `${totalDocs}`,
@@ -371,15 +423,15 @@ async function renderCharts() {
           left: '25%',
           top: '44%',
           textAlign: 'center',
-          textStyle: { fontSize: 23, fontWeight: 800, color: '#3d2c22' },
-          subtextStyle: { fontSize: 11, color: '#8c7364' }
+          textStyle: { fontSize: 23, fontWeight: 800, color: ct.title },
+          subtextStyle: { fontSize: 11, color: ct.sub }
         }
       ],
       tooltip: {
         trigger: 'item',
-        backgroundColor: '#3d2c22',
-        borderColor: '#3d2c22',
-        textStyle: { color: '#fffdf9', fontSize: 12 },
+        backgroundColor: ct.tooltipBg,
+        borderColor: ct.tooltipBg,
+        textStyle: { color: ct.tooltipText, fontSize: 12 },
         formatter: '{b}：{c} 份 ({d}%)'
       },
       legend: {
@@ -390,7 +442,7 @@ async function renderCharts() {
         itemWidth: 11,
         itemHeight: 11,
         icon: 'circle',
-        textStyle: { color: '#5c4639', fontSize: 12 },
+        textStyle: { color: ct.title, fontSize: 12 },
         formatter: (name: string) => `${name}  ${countMap.get(name) ?? 0} 份`
       },
       series: [
@@ -398,17 +450,21 @@ async function renderCharts() {
           type: 'pie',
           radius: ['44%', '62%'],
           center: ['26%', '54%'],
-          itemStyle: { borderRadius: 8, borderColor: '#fffdf9', borderWidth: 3 },
+          itemStyle: { borderRadius: 6, borderColor: ct.pieBorder, borderWidth: 3 },
           label: { show: false },
           labelLine: { show: false },
-          emphasis: { scale: true, scaleSize: 5 },
-          color: ['#2ea376', '#f2a950', '#df6a45'],
+          emphasis: { scale: true, scaleSize: 4 },
+          color: ct.pieColors,
           data: dist
         }
       ]
-    })
+    }, true)
   }
 }
+
+watch(() => theme.mode, () => {
+  renderCharts()
+})
 
 onMounted(() => {
   window.addEventListener('resize', handleResize)
@@ -451,7 +507,7 @@ onBeforeUnmount(() => {
 }
 
 .header-title-row h2 {
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 800;
   margin: 0;
   color: var(--ink-primary);
@@ -480,13 +536,13 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   background: var(--bg-surface);
-  border: 1.5px solid var(--border-caramel);
+  border: 1px solid var(--border-caramel);
   border-radius: var(--radius-pill);
-  padding: 5px 14px;
+  padding: 4px 13px;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--ink-primary);
-  box-shadow: 0 3px 10px rgba(173, 120, 72, 0.1);
+  box-shadow: var(--shadow-card);
 }
 
 .star-mini {
@@ -502,15 +558,27 @@ onBeforeUnmount(() => {
 
 .seg {
   width: 24px;
-  height: 6px;
+  height: 5px;
   border-radius: 999px;
 }
 
-.seg-1 { background: #f5cd6d; }
-.seg-2 { background: #f2b55c; }
-.seg-3 { background: #ee9d51; }
-.seg-4 { background: #e7834a; }
-.seg-5 { background: #df6a45; }
+.seg-theme-storybook .seg-1 { background: #f5cd6d; }
+.seg-theme-storybook .seg-2 { background: #f2b55c; }
+.seg-theme-storybook .seg-3 { background: #ee9d51; }
+.seg-theme-storybook .seg-4 { background: #e7834a; }
+.seg-theme-storybook .seg-5 { background: #df6a45; }
+
+.seg-theme-clean .seg-1 { background: #cbd8ea; }
+.seg-theme-clean .seg-2 { background: #9db7d9; }
+.seg-theme-clean .seg-3 { background: #6b91c2; }
+.seg-theme-clean .seg-4 { background: #416a9f; }
+.seg-theme-clean .seg-5 { background: #254673; }
+
+.seg-theme-dark .seg-1 { background: #2d4461; }
+.seg-theme-dark .seg-2 { background: #3b5c84; }
+.seg-theme-dark .seg-3 { background: #4b74a6; }
+.seg-theme-dark .seg-4 { background: #5a8bc6; }
+.seg-theme-dark .seg-5 { background: #5bc899; }
 
 .section-wrap {
   display: flex;
@@ -539,7 +607,7 @@ onBeforeUnmount(() => {
   height: 22px;
   border-radius: 50%;
   background: var(--coral-tint);
-  border: 1.5px solid var(--coral-border);
+  border: 1px solid var(--coral-border);
   color: var(--coral);
   font-size: 12px;
   font-weight: 800;
@@ -553,7 +621,6 @@ onBeforeUnmount(() => {
   color: var(--ink-muted);
 }
 
-/* 4-Card Storybook Grid (Matching Screenshot Anatomy) */
 .story-card-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -569,7 +636,7 @@ onBeforeUnmount(() => {
 }
 
 .flow-card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-3px);
   box-shadow: var(--shadow-card-hover);
   border-color: var(--border-toasted);
 }
@@ -585,13 +652,13 @@ onBeforeUnmount(() => {
 }
 
 .check-circle {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background: var(--mint-tint);
-  border: 1.5px solid var(--mint-border);
+  border: 1px solid var(--mint-border);
   color: var(--mint);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -611,53 +678,49 @@ onBeforeUnmount(() => {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #27a472;
+  background: var(--mint);
 }
 
 .fc-title {
   margin: 2px 0 0;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
-  color: var(--ink-primary);
 }
 
 .fc-tag {
   align-self: flex-start;
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 2px 10px;
   border-radius: var(--radius-pill);
 }
 
-.tag-butter { background: var(--butter); color: var(--butter-ink); }
-.tag-peach { background: var(--peach-tint); color: var(--peach); }
-.tag-mint { background: var(--mint-tint); color: var(--mint); }
-.tag-lavender { background: var(--lavender-tint); color: var(--lavender); }
+.tag-butter { background: var(--butter-tint); color: var(--butter-ink); border: 1px solid var(--butter-border); }
+.tag-peach { background: var(--peach-tint); color: var(--peach); border: 1px solid var(--peach-border); }
+.tag-mint { background: var(--mint-tint); color: var(--mint); border: 1px solid var(--mint-border); }
+.tag-lavender { background: var(--lavender-tint); color: var(--lavender); border: 1px solid var(--lavender-border); }
 
 .fc-well {
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 12px 13px;
   min-height: 76px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-}
-
-.well-mint {
-  background: var(--mint-tint);
-  border: 1px solid var(--mint-border);
+  background: var(--bg-well-primary);
+  border: 1px solid var(--border-well-primary);
 }
 
 .well-big {
   font-size: 18px;
   font-weight: 800;
-  color: #185e41;
+  color: var(--ink-well-title);
 }
 
 .well-desc {
   font-size: 12px;
-  color: #2f6d52;
+  color: var(--ink-well-sub);
   line-height: 1.5;
 }
 
@@ -681,7 +744,6 @@ onBeforeUnmount(() => {
 .link-mint { color: var(--mint); }
 .link-lavender { color: var(--lavender); }
 
-/* Middle FinOps Panel (Echoing Screenshot "✦ 模板与数据") */
 .finops-panel {
   padding: 18px 20px 16px;
   display: flex;
@@ -707,8 +769,8 @@ onBeforeUnmount(() => {
 }
 
 .diamond-star {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
 }
 
 .fp-ver {
@@ -734,10 +796,10 @@ onBeforeUnmount(() => {
 
 .stat-badge {
   font-size: 12px;
-  font-weight: 700;
-  padding: 4px 11px;
+  font-weight: 600;
+  padding: 3px 10px;
   border-radius: var(--radius-pill);
-  border: 1.5px solid;
+  border: 1px solid;
 }
 
 .badge-mint { background: var(--mint-tint); border-color: var(--mint-border); color: var(--mint); }
@@ -795,7 +857,7 @@ onBeforeUnmount(() => {
   align-items: center;
   padding-bottom: 10px;
   margin-bottom: 6px;
-  border-bottom: 1.5px dashed var(--border-caramel);
+  border-bottom: 1px var(--border-divider-style) var(--border-caramel);
 }
 
 .card-head h3 {
@@ -816,8 +878,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 14px;
-  border: 1.5px solid transparent;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
   cursor: pointer;
   transition: background-color 160ms ease, border-color 160ms ease, transform 180ms var(--ease-spring);
 }
@@ -825,7 +887,7 @@ onBeforeUnmount(() => {
 .ledger-row:hover {
   background: var(--bg-warm);
   border-color: var(--border-caramel);
-  transform: translateX(3px);
+  transform: translateX(2px);
 }
 
 .row-title {

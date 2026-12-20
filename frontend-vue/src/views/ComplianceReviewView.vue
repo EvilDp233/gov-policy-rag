@@ -589,9 +589,9 @@ onMounted(loadHistory)
   box-shadow: 0 8px 18px -6px rgba(173, 120, 72, 0.14);
 }
 
-.finding-HIGH { border-color: var(--rose-border); background: #fffbfa; }
-.finding-MEDIUM { border-color: var(--butter-border); background: #fffdf5; }
-.finding-LOW { border-color: var(--mint-border); background: #f8fdf9; }
+.finding-HIGH { border-color: var(--rose-border); background: var(--bg-finding-high); }
+.finding-MEDIUM { border-color: var(--butter-border); background: var(--bg-finding-medium); }
+.finding-LOW { border-color: var(--mint-border); background: var(--bg-finding-low); }
 
 .finding-head {
   display: flex;

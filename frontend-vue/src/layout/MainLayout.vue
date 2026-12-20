@@ -1,31 +1,29 @@
 <template>
   <el-container class="layout-root">
-    <!-- 暖奶手账风轻盈侧边栏 -->
-    <el-aside width="248px" class="sidebar">
+    <el-aside width="244px" class="sidebar">
       <div class="brand" @click="router.push('/dashboard')">
-        <BrandSeal :size="40" />
+        <BrandSeal :size="38" />
         <div class="brand-copy">
           <div class="brand-title-row">
             <span class="brand-title">GovPolicyRAG</span>
-            <svg class="sparkle-ico" viewBox="0 0 24 24" fill="#F2B93B" aria-hidden="true">
+            <svg v-if="theme.mode === 'storybook'" class="sparkle-ico" viewBox="0 0 24 24" fill="#F2B93B" aria-hidden="true">
               <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
             </svg>
+            <span v-else class="ver-chip mono">v3.0</span>
           </div>
-          <div class="brand-sub">政企合规工作台 · v3.0</div>
+          <div class="brand-sub">政企制度合规与审计平台</div>
         </div>
       </div>
 
       <div class="menu-scroll">
         <div class="menu-group-label">
-          <span class="group-dot dot-coral"></span>
-          日常合规工作区
+          <span v-if="theme.mode === 'storybook'" class="group-dot dot-coral"></span>
+          合规工作区
         </div>
         <el-menu
           :default-active="route.path"
           router
           background-color="transparent"
-          text-color="#6e5749"
-          active-text-color="#d25c37"
           class="side-menu"
         >
           <el-menu-item index="/dashboard">
@@ -47,7 +45,7 @@
 
           <template v-if="auth.isAdmin">
             <div class="menu-group-label" style="margin-top: 20px">
-              <span class="group-dot dot-mint"></span>
+              <span v-if="theme.mode === 'storybook'" class="group-dot dot-mint"></span>
               安全治理与评测
             </div>
             <el-menu-item index="/rbac">
@@ -70,7 +68,6 @@
         </el-menu>
       </div>
 
-      <!-- 奶油薄荷态 AI 引擎状态卡片 -->
       <div class="sidebar-footer">
         <div class="engine-bubble" :class="aiHealthy ? 'engine-ok' : 'engine-warn'">
           <div class="status-row">
@@ -91,7 +88,12 @@
       <el-header class="topbar">
         <div class="topbar-left">
           <h1 class="page-heading">{{ route.meta.title || '工作台' }}</h1>
-          <span v-if="auth.user" class="clearance-pill" :class="`security-badge-${auth.user.clearanceLevel}`">
+          <span
+            v-if="auth.user"
+            class="clearance-pill"
+            :class="`security-badge-${auth.user.clearanceLevel}`"
+            :title="`${auth.user.clearanceLabel} · ${auth.user.departmentLabel}`"
+          >
             <span class="pill-dot"></span>
             {{ auth.user.clearanceLabel }}
           </span>
@@ -101,10 +103,12 @@
         </div>
 
         <div class="topbar-right">
+          <ThemeSwitcher />
+
           <el-dropdown trigger="click" @command="handleSwitchRole">
             <el-button size="small" class="btn-butter">
-              <el-icon style="margin-right: 5px"><Switch /></el-icon>
-              切换演示身份
+              <el-icon style="margin-right: 4px"><Switch /></el-icon>
+              切换身份
             </el-button>
             <template #dropdown>
               <el-dropdown-menu>
@@ -115,11 +119,11 @@
             </template>
           </el-dropdown>
 
-          <div class="user-pill">
+          <div class="user-pill" :title="auth.user?.displayName">
             <span class="user-avatar">{{ avatarInitial }}</span>
             <span class="user-name">{{ auth.user?.displayName }}</span>
           </div>
-          <el-button size="small" plain type="danger" class="logout-btn" @click="handleLogout">退出</el-button>
+          <el-button size="small" plain type="danger" @click="handleLogout">退出</el-button>
         </div>
       </el-header>
 
@@ -139,12 +143,15 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import BrandSeal from '@/components/BrandSeal.vue'
+import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useThemeStore } from '@/stores/theme'
 import { healthApi } from '@/api/client'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const theme = useThemeStore()
 const healthInfo = ref<any>(null)
 
 const aiHealthy = computed(() => healthInfo.value?.aiService?.status === 'UP')
@@ -204,18 +211,18 @@ onMounted(loadHealth)
   color: var(--ink-primary);
   display: flex;
   flex-direction: column;
-  border-right: 1.5px solid var(--border-caramel);
-  box-shadow: 4px 0 20px -10px rgba(173, 120, 72, 0.14);
+  border-right: 1px solid var(--border-caramel);
   height: 100vh;
   z-index: 5;
+  transition: background-color 220ms ease, border-color 220ms ease;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 18px 16px 16px;
-  border-bottom: 1.5px dashed var(--border-caramel);
+  gap: 11px;
+  padding: 16px 16px 15px;
+  border-bottom: 1px var(--border-divider-style) var(--border-caramel);
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -227,14 +234,22 @@ onMounted(loadHealth)
 .brand-title-row {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .brand-title {
-  font-size: 16.5px;
+  font-size: 16px;
   font-weight: 800;
-  letter-spacing: 0.01em;
   color: var(--ink-primary);
+}
+
+.ver-chip {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-caramel);
+  color: var(--ink-muted);
 }
 
 .sparkle-ico {
@@ -252,7 +267,7 @@ onMounted(loadHealth)
 .menu-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 12px;
+  padding: 15px 10px;
 }
 
 .menu-group-label {
@@ -271,44 +286,40 @@ onMounted(loadHealth)
   border-radius: 50%;
 }
 
-.dot-coral {
-  background: #eb8563;
-}
-
-.dot-mint {
-  background: #44b185;
-}
+.dot-coral { background: #eb8563; }
+.dot-mint { background: #44b185; }
 
 .side-menu {
   border-right: none;
 }
 
 .side-menu .el-menu-item {
-  height: 42px;
-  line-height: 42px;
-  border-radius: var(--radius-pill);
-  margin-bottom: 5px;
+  height: 40px;
+  line-height: 40px;
+  border-radius: var(--btn-radius);
+  margin-bottom: 4px;
   font-size: 13.5px;
   font-weight: 600;
-  border: 1.5px solid transparent;
+  color: var(--ink-secondary);
+  border: 1px solid transparent;
   transition:
-    transform 200ms var(--ease-spring),
-    background-color 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease;
+    transform 180ms var(--ease-spring),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
 }
 
 .side-menu .el-menu-item:hover {
   background: var(--bg-warm) !important;
   color: var(--ink-primary) !important;
-  transform: translateX(3px);
+  transform: translateX(2px);
 }
 
 .side-menu .el-menu-item.is-active {
-  background: linear-gradient(135deg, #fff1e6 0%, #ffe6d5 100%) !important;
-  color: var(--coral-hover) !important;
+  background: var(--nav-active-bg) !important;
+  color: var(--coral) !important;
   border-color: var(--coral-border);
-  box-shadow: 0 3px 0 #f2c4ae;
+  box-shadow: var(--shadow-nav-active);
 }
 
 .side-menu .el-menu-item.is-active :deep(.el-icon) {
@@ -316,19 +327,14 @@ onMounted(loadHealth)
 }
 
 .sidebar-footer {
-  padding: 12px 14px 16px;
+  padding: 12px 12px 14px;
   flex-shrink: 0;
 }
 
 .engine-bubble {
-  border-radius: 16px;
-  padding: 11px 13px;
-  border: 1.5px solid;
-  transition: transform 200ms var(--ease-spring);
-}
-
-.engine-bubble:hover {
-  transform: translateY(-2px);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  border: 1px solid;
 }
 
 .engine-ok {
@@ -347,15 +353,16 @@ onMounted(loadHealth)
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .chunk-pill {
   margin-left: auto;
   font-size: 11px;
-  background: rgba(255, 255, 255, 0.78);
-  padding: 1px 8px;
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  padding: 1px 7px;
   border-radius: var(--radius-pill);
 }
 
@@ -369,19 +376,18 @@ onMounted(loadHealth)
 }
 
 .pulse-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
 .dot-ok {
-  background: #22a06b;
-  box-shadow: 0 0 0 3px rgba(34, 160, 107, 0.2);
+  background: var(--mint);
 }
 
 .dot-warn {
-  background: #d98a18;
+  background: var(--peach);
 }
 
 .right-shell {
@@ -391,36 +397,42 @@ onMounted(loadHealth)
 }
 
 .topbar {
-  background: rgba(255, 253, 249, 0.86);
+  background: var(--bg-topbar);
   backdrop-filter: blur(10px);
-  border-bottom: 1.5px solid var(--border-caramel);
+  border-bottom: 1px solid var(--border-caramel);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 24px;
-  height: 62px;
+  padding: 0 22px;
+  height: 60px;
   flex-shrink: 0;
+  gap: 12px;
+  transition: background-color 220ms ease, border-color 220ms ease;
 }
 
 .topbar-left {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .page-heading {
-  font-size: 17px;
-  font-weight: 800;
+  font-size: 16.5px;
+  font-weight: 700;
   margin: 0;
   color: var(--ink-primary);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .clearance-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 11px;
+  padding: 2px 10px;
   font-size: 12px;
   white-space: nowrap;
 }
@@ -437,9 +449,9 @@ onMounted(loadHealth)
   font-weight: 600;
   color: var(--ink-secondary);
   background: var(--bg-recessed);
-  border: 1.5px solid var(--border-caramel);
+  border: 1px solid var(--border-caramel);
   border-radius: var(--radius-pill);
-  padding: 3px 11px;
+  padding: 2px 10px;
   white-space: nowrap;
 }
 
@@ -447,25 +459,26 @@ onMounted(loadHealth)
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .user-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   background: var(--bg-warm);
-  border: 1.5px solid var(--border-caramel);
+  border: 1px solid var(--border-caramel);
   border-radius: var(--radius-pill);
-  padding: 3px 12px 3px 4px;
+  padding: 3px 11px 3px 4px;
 }
 
 .user-avatar {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #f39570, #df6a45);
+  background: var(--avatar-bg);
   color: #ffffff;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -473,7 +486,7 @@ onMounted(loadHealth)
 }
 
 .user-name {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--ink-primary);
   font-weight: 600;
   white-space: nowrap;
@@ -483,5 +496,36 @@ onMounted(loadHealth)
   padding: 20px 24px 28px;
   overflow-y: auto;
   background: transparent;
+}
+
+@media (max-width: 1280px) {
+  .topbar {
+    padding: 0 16px;
+    gap: 8px;
+  }
+
+  .topbar-right {
+    gap: 8px;
+  }
+
+  .dept-pill {
+    display: none;
+  }
+}
+
+@media (max-width: 1120px) {
+  .user-name {
+    display: none;
+  }
+
+  .user-pill {
+    padding: 3px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .clearance-pill {
+    display: none;
+  }
 }
 </style>

@@ -780,19 +780,17 @@ onMounted(async () => {
 }
 
 .msg-block.user .msg-bubble {
-  background: linear-gradient(135deg, #ea7954 0%, #df6a45 100%);
-  color: #ffffff;
+  background: var(--bg-user-bubble);
+  color: var(--bg-user-bubble-text);
   border-bottom-right-radius: 6px;
-  box-shadow: 0 6px 16px -6px rgba(223, 106, 69, 0.45);
 }
 
 .msg-block.assistant .msg-bubble {
   width: 100%;
-  background: #fffcf7;
-  border: 1.5px solid var(--border-caramel);
+  background: var(--bg-assistant-bubble);
+  border: 1px solid var(--border-caramel);
   border-bottom-left-radius: 6px;
   color: var(--ink-primary);
-  box-shadow: 0 4px 14px -6px rgba(173, 120, 72, 0.12);
 }
 
 .msg-meta {
@@ -921,7 +919,7 @@ onMounted(async () => {
   border-top: 1px dashed var(--lavender-border);
   font-size: 12.5px;
   line-height: 1.7;
-  color: #4f3a7a;
+  color: var(--ink-secondary);
   white-space: pre-wrap;
   max-height: 220px;
   overflow-y: auto;
@@ -973,7 +971,7 @@ onMounted(async () => {
 
 .cite-jump-btn:hover {
   transform: translateY(-1.5px);
-  background: #ffe3d4;
+  border-color: var(--coral);
 }
 
 .feedback-bar {
@@ -1240,8 +1238,8 @@ onMounted(async () => {
 }
 
 .reader-content :deep(.reader-hl) {
-  background: var(--butter);
-  border: 1.5px solid var(--butter-border);
+  background: var(--bg-code-hl);
+  border: 1.5px solid var(--border-code-hl);
   font-weight: 700;
   padding: 8px 12px;
   margin: 8px 0;

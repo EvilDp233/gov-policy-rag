@@ -89,10 +89,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import * as echarts from 'echarts'
 import { ElMessage } from 'element-plus'
 import { evalApi } from '@/api/client'
+import { useThemeStore } from '@/stores/theme'
+
+const theme = useThemeStore()
 
 const running = ref(false)
 const runs = ref<any[]>([])
@@ -140,38 +143,51 @@ async function renderChart() {
     chartInstance = echarts.init(chartEl.value)
   }
   const s = currentDetail.value.strategies
+  const isDark = theme.mode === 'dark'
+  const isClean = theme.mode === 'clean'
+  const titleInk = isDark ? '#e4e9f2' : isClean ? '#18202c' : '#3d2c22'
+  const subInk = isDark ? '#8c98ab' : isClean ? '#6c7a8e' : '#7a6355'
+  const axisLine = isDark ? '#2e3748' : isClean ? '#e4e7ed' : '#efe0cc'
+  const splitLine = isDark ? '#232a38' : isClean ? '#f0f2f5' : '#f5eadb'
+  const tooltipBg = isDark ? '#0e1117' : isClean ? '#18202c' : '#3d2c22'
+  const barColors = isDark
+    ? ['#5c6c82', '#5bc899', '#6098d8']
+    : isClean
+      ? ['#94a3b8', '#166f4c', '#254673']
+      : ['#e6c28b', '#2ea376', '#df6a45']
+
   chartInstance.setOption({
     title: {
       text: '多检索策略核心质量指标对比 (%)',
       left: 'left',
-      textStyle: { fontSize: 15, fontWeight: 700, color: '#3d2c22' }
+      textStyle: { fontSize: 15, fontWeight: 700, color: titleInk }
     },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: '#3d2c22',
-      borderColor: '#3d2c22',
+      backgroundColor: tooltipBg,
+      borderColor: tooltipBg,
       textStyle: { color: '#fffdf9', fontSize: 12 }
     },
-    legend: { top: 2, right: 0, textStyle: { color: '#7a6355', fontSize: 12 } },
+    legend: { top: 2, right: 0, textStyle: { color: subInk, fontSize: 12 } },
     grid: { left: 48, right: 20, bottom: 32, top: 54 },
     xAxis: {
       type: 'category',
       data: ['Recall@5', 'Top-1 引用准确', 'RBAC 越权拦截', '无依据拒答率'],
-      axisLine: { lineStyle: { color: '#efe0cc' } },
-      axisLabel: { color: '#5c4639', fontSize: 12 }
+      axisLine: { lineStyle: { color: axisLine } },
+      axisLabel: { color: titleInk, fontSize: 12 }
     },
     yAxis: {
       type: 'value',
       max: 100,
-      splitLine: { lineStyle: { color: '#f5eadb', type: 'dashed' } },
-      axisLabel: { formatter: '{value}%', color: '#8c7364' }
+      splitLine: { lineStyle: { color: splitLine, type: 'dashed' } },
+      axisLabel: { formatter: '{value}%', color: subInk }
     },
     series: [
       {
         name: '纯向量 (vector_only)',
         type: 'bar',
         barMaxWidth: 26,
-        itemStyle: { color: '#e6c28b', borderRadius: [8, 8, 2, 2] },
+        itemStyle: { color: barColors[0], borderRadius: [6, 6, 2, 2] },
         data: [
           s.vector_only?.recall_at_5 ?? 0,
           s.vector_only?.citation_accuracy ?? 0,
@@ -183,7 +199,7 @@ async function renderChart() {
         name: '纯 BM25 (bm25_only)',
         type: 'bar',
         barMaxWidth: 26,
-        itemStyle: { color: '#2ea376', borderRadius: [8, 8, 2, 2] },
+        itemStyle: { color: barColors[1], borderRadius: [6, 6, 2, 2] },
         data: [
           s.bm25_only?.recall_at_5 ?? 0,
           s.bm25_only?.citation_accuracy ?? 0,
@@ -195,7 +211,7 @@ async function renderChart() {
         name: '混合检索+重排 (hybrid_rerank)',
         type: 'bar',
         barMaxWidth: 26,
-        itemStyle: { color: '#df6a45', borderRadius: [8, 8, 2, 2] },
+        itemStyle: { color: barColors[2], borderRadius: [6, 6, 2, 2] },
         data: [
           s.hybrid_rerank?.recall_at_5 ?? 0,
           s.hybrid_rerank?.citation_accuracy ?? 0,
@@ -204,8 +220,12 @@ async function renderChart() {
         ]
       }
     ]
-  })
+  }, true)
 }
+
+watch(() => theme.mode, () => {
+  renderChart()
+})
 
 async function loadRuns() {
   runs.value = await evalApi.runs()
