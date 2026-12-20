@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, List, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi.responses import StreamingResponse
 
 from app.core.config import settings
 from app.core.security import verify_internal_token
@@ -198,6 +199,20 @@ def rag_query(
     if x_trace_id and not req.trace_id:
         req.trace_id = x_trace_id
     return rag_pipeline.query(req)
+
+
+@router.post("/rag/query/stream", dependencies=[Depends(verify_internal_token)])
+def rag_query_stream(
+    req: RagQueryRequest,
+    x_trace_id: Optional[str] = Header(default=None, alias="X-Trace-Id"),
+) -> StreamingResponse:
+    if x_trace_id and not req.trace_id:
+        req.trace_id = x_trace_id
+    return StreamingResponse(
+        rag_pipeline.stream_query(req),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/eval/run", response_model=EvalRunResponse, dependencies=[Depends(verify_internal_token)])

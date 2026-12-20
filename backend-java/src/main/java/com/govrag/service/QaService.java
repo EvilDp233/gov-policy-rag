@@ -1,6 +1,7 @@
 package com.govrag.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.govrag.client.AiServiceClient;
 import com.govrag.common.BizException;
@@ -19,8 +20,11 @@ import com.govrag.mapper.QaSessionMapper;
 import com.govrag.ratelimit.RateLimiterService;
 import com.govrag.security.SecurityLevel;
 import com.govrag.security.UserPrincipal;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -28,11 +32,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 @Service
 public class QaService {
 
+    private static final Logger log = LoggerFactory.getLogger(QaService.class);
     private static final Set<String> VALID_STRATEGIES = Set.of("hybrid_rerank", "vector_only", "bm25_only");
 
     private final PiiDesensitizer piiDesensitizer;
@@ -282,6 +289,229 @@ public class QaService {
         auditLogMapper.insert(audit);
 
         return response;
+    }
+
+    /**
+     * 全链路 SSE 双流式问答（思考链 reasoning_delta + 正文 content_delta 实时推送）：
+     * 1) 同步完成限流、PII 输入脱敏、会话落库；
+     * 2) 异步线程消费 Python SSE 流并无缓冲转发至浏览器 SseEmitter；
+     * 3) 流结束收到 done 帧后执行输出二次脱敏，并原子落盘助手消息与全链路审计日志。
+     */
+    public SseEmitter askStream(UserPrincipal user, QaAskRequest req) {
+        long startNs = System.nanoTime();
+        String traceId = TraceIdHolder.getOrGenerate();
+
+        if (!rateLimiterService.tryAcquire("qa:user:" + user.getUserId(), maxRequestsPerMinute)) {
+            throw new BizException(ErrorCode.RATE_LIMITED, "提问频率超过限制（每分钟最多 " + maxRequestsPerMinute + " 次）");
+        }
+
+        String strategy = (req.getStrategy() != null && VALID_STRATEGIES.contains(req.getStrategy()))
+                ? req.getStrategy()
+                : "hybrid_rerank";
+        String qaMode = "general".equalsIgnoreCase(req.getQaMode()) ? "general" : "strict";
+        String thinkingLevel = req.getThinkingLevel();
+        if (thinkingLevel != null && !Set.of("off", "low", "medium", "high").contains(thinkingLevel.toLowerCase())) {
+            thinkingLevel = null;
+        }
+        int topK = req.getTopK() != null ? req.getTopK() : 5;
+
+        DesensitizeResult inputMask = piiDesensitizer.desensitize(req.getQuestion().trim());
+        QaSession session = resolveOrCreateSession(user, req.getSessionId(), inputMask.getMaskedText());
+        List<Map<String, String>> recentHistory = loadRecentHistory(session.getId());
+
+        QaMessage userMsg = new QaMessage();
+        userMsg.setSessionId(session.getId());
+        userMsg.setTraceId(traceId);
+        userMsg.setRole("user");
+        userMsg.setContent(inputMask.getMaskedText());
+        userMsg.setCreatedAt(LocalDateTime.now());
+        messageMapper.insert(userMsg);
+
+        List<Map<String, Object>> gatewaySteps = List.of(
+                Map.of(
+                        "step", "JWT + RBAC 鉴权",
+                        "status", "ok",
+                        "detail", SecurityLevel.deptLabel(user.getDepartment()) + " · " + SecurityLevel.label(user.getClearanceLevel()),
+                        "durationMs", 1
+                ),
+                Map.of(
+                        "step", "PII 双端脱敏网关",
+                        "status", inputMask.isDesensitized() ? "warn" : "ok",
+                        "detail", inputMask.isDesensitized()
+                                ? "已自动掩码敏感信息：" + String.join(", ", inputMask.getTypes())
+                                : "未检出个人敏感信息",
+                        "durationMs", 1
+                )
+        );
+
+        SseEmitter emitter = new SseEmitter(120_000L);
+        AtomicBoolean closed = new AtomicBoolean(false);
+        emitter.onCompletion(() -> closed.set(true));
+        emitter.onTimeout(() -> closed.set(true));
+        emitter.onError(ex -> closed.set(true));
+
+        final String finalThinking = thinkingLevel;
+        CompletableFuture.runAsync(() -> {
+            TraceIdHolder.set(traceId);
+            try {
+                // 推送网关安全检查帧
+                Map<String, Object> gwEvent = new LinkedHashMap<>();
+                gwEvent.put("type", "gateway");
+                gwEvent.put("sessionId", session.getId());
+                gwEvent.put("traceId", traceId);
+                gwEvent.put("desensitized", inputMask.isDesensitized());
+                gwEvent.put("desensitizeTypes", inputMask.getTypes());
+                gwEvent.put("questionMasked", inputMask.getMaskedText());
+                gwEvent.put("pipelineSteps", gatewaySteps);
+                sendSseSafe(emitter, closed, gwEvent);
+
+                aiServiceClient.streamRag(
+                        inputMask.getMaskedText(), user, strategy, qaMode, finalThinking, topK, traceId, recentHistory,
+                        node -> {
+                            if (closed.get()) {
+                                return;
+                            }
+                            String type = node.path("type").asText("");
+                            if ("meta".equals(type)) {
+                                AiServiceClient.AiRagResult metaParsed = aiServiceClient.parseRagResultNode(node, strategy);
+                                List<Map<String, Object>> mergedSteps = new ArrayList<>(gatewaySteps);
+                                if (metaParsed.pipelineSteps() != null) {
+                                    mergedSteps.addAll(metaParsed.pipelineSteps());
+                                }
+                                Map<String, Object> out = new LinkedHashMap<>();
+                                out.put("type", "meta");
+                                out.put("intent", metaParsed.intent());
+                                out.put("rewrittenQuery", metaParsed.rewrittenQuery());
+                                out.put("thinkingLevel", metaParsed.thinkingLevel());
+                                out.put("retrievalStrategy", metaParsed.retrievalStrategy());
+                                out.put("authorizedPoolSize", metaParsed.authorizedPoolSize());
+                                out.put("maxConfidence", metaParsed.maxConfidence());
+                                out.put("citations", metaParsed.citations());
+                                out.put("pipelineSteps", mergedSteps);
+                                sendSseSafe(emitter, closed, out);
+                            } else if ("reasoning_delta".equals(type) || "content_delta".equals(type)) {
+                                sendSseSafe(emitter, closed, Map.of("type", type, "delta", node.path("delta").asText("")));
+                            } else if ("done".equals(type)) {
+                                AiServiceClient.AiRagResult aiRes = aiServiceClient.parseRagResultNode(node.path("response"), strategy);
+                                CitationDto.QaAskResponse finalResp = finalizeAndPersistResponse(
+                                        user, session, traceId, startNs, inputMask, gatewaySteps, aiRes
+                                );
+                                sendSseSafe(emitter, closed, Map.of("type", "done", "data", finalResp));
+                            }
+                        }
+                );
+                if (!closed.get()) {
+                    emitter.complete();
+                }
+            } catch (Exception ex) {
+                log.error("SSE streaming error [traceId={}]", traceId, ex);
+                sendSseSafe(emitter, closed, Map.of("type", "error", "message", ex.getMessage() != null ? ex.getMessage() : "流式生成异常"));
+                if (!closed.get()) {
+                    emitter.complete();
+                }
+            } finally {
+                TraceIdHolder.clear();
+            }
+        });
+
+        return emitter;
+    }
+
+    private CitationDto.QaAskResponse finalizeAndPersistResponse(
+            UserPrincipal user,
+            QaSession session,
+            String traceId,
+            long startNs,
+            DesensitizeResult inputMask,
+            List<Map<String, Object>> gatewaySteps,
+            AiServiceClient.AiRagResult aiRes
+    ) {
+        DesensitizeResult outputMask = piiDesensitizer.desensitize(aiRes.answer());
+        int latencyMs = (int) ((System.nanoTime() - startNs) / 1_000_000L);
+
+        List<Map<String, Object>> fullSteps = new ArrayList<>(gatewaySteps);
+        if (aiRes.pipelineSteps() != null) {
+            fullSteps.addAll(aiRes.pipelineSteps());
+        }
+
+        CitationDto.QaAskResponse response = new CitationDto.QaAskResponse();
+        response.setSessionId(session.getId());
+        response.setTraceId(traceId);
+        response.setIntent(aiRes.intent());
+        response.setRewrittenQuery(aiRes.rewrittenQuery());
+        response.setAnswer(outputMask.getMaskedText());
+        response.setReasoningContent(aiRes.reasoningContent());
+        response.setThinkingLevel(aiRes.thinkingLevel());
+        response.setUsage(aiRes.usage());
+        response.setRefused(aiRes.refused());
+        response.setRefusalReason(aiRes.refusalReason());
+        response.setDesensitized(inputMask.isDesensitized());
+        response.setDesensitizeTypes(inputMask.getTypes());
+        response.setQuestionMasked(inputMask.getMaskedText());
+        response.setRetrievalStrategy(aiRes.retrievalStrategy());
+        response.setLlmProvider(aiRes.llmProvider());
+        response.setLatencyMs(latencyMs);
+        response.setAuthorizedPoolSize(aiRes.authorizedPoolSize());
+        response.setMaxConfidence(aiRes.maxConfidence());
+        response.setCitations(aiRes.citations());
+        response.setPipelineSteps(fullSteps);
+
+        QaMessage assistantMsg = new QaMessage();
+        assistantMsg.setSessionId(session.getId());
+        assistantMsg.setTraceId(traceId);
+        assistantMsg.setRole("assistant");
+        assistantMsg.setContent(outputMask.getMaskedText());
+        assistantMsg.setMetaJson(toJsonSafe(response));
+        assistantMsg.setCreatedAt(LocalDateTime.now());
+        messageMapper.insert(assistantMsg);
+        response.setMessageId(assistantMsg.getId());
+
+        if ("新合规会话".equals(session.getTitle())) {
+            session.setTitle(abbreviateTitle(inputMask.getMaskedText()));
+        }
+        session.setUpdatedAt(LocalDateTime.now());
+        sessionMapper.updateById(session);
+
+        QaAuditLog audit = new QaAuditLog();
+        audit.setTraceId(traceId);
+        audit.setUserId(user.getUserId());
+        audit.setUsername(user.getUsername());
+        audit.setDepartment(user.getDepartment());
+        audit.setClearanceLevel(user.getClearanceLevel());
+        audit.setQuestionMasked(inputMask.getMaskedText());
+        audit.setDesensitized(inputMask.isDesensitized());
+        audit.setDesensitizeTypes(String.join(",", inputMask.getTypes()));
+        audit.setRetrievalStrategy(aiRes.retrievalStrategy());
+        audit.setHitDocIds(aiRes.citations().stream()
+                .map(c -> String.valueOf(c.getDocId()))
+                .distinct()
+                .collect(Collectors.joining(",")));
+        audit.setHitCitationsJson(toCitationsSummaryJson(aiRes.citations()));
+        audit.setRefused(aiRes.refused());
+        audit.setRefusalReason(aiRes.refusalReason());
+        audit.setLlmProvider(aiRes.llmProvider());
+        audit.setLatencyMs(latencyMs);
+        audit.setThinkingLevel(aiRes.thinkingLevel());
+        int totalTok = 0;
+        if (aiRes.usage() != null && aiRes.usage().get("totalTokens") instanceof Number n) {
+            totalTok = n.intValue();
+        }
+        audit.setTotalTokens(totalTok);
+        audit.setCreatedAt(LocalDateTime.now());
+        auditLogMapper.insert(audit);
+
+        return response;
+    }
+
+    private void sendSseSafe(SseEmitter emitter, AtomicBoolean closed, Object payload) {
+        if (closed.get()) {
+            return;
+        }
+        try {
+            emitter.send(SseEmitter.event().data(objectMapper.writeValueAsString(payload)));
+        } catch (Exception ex) {
+            closed.set(true);
+        }
     }
 
     private QaSession resolveOrCreateSession(UserPrincipal user, Long sessionId, String maskedQuestion) {

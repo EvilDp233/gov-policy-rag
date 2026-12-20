@@ -1,6 +1,7 @@
 package com.govrag.client;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.govrag.common.BizException;
 import com.govrag.common.ErrorCode;
 import com.govrag.common.TraceIdHolder;
@@ -14,30 +15,48 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 @Component
 public class AiServiceClient {
     private static final Logger log = LoggerFactory.getLogger(AiServiceClient.class);
 
     private final RestClient restClient;
+    private final HttpClient streamingHttpClient;
+    private final ObjectMapper objectMapper;
+    private final String baseUrl;
     private final String internalToken;
 
     public AiServiceClient(
             @Value("${govrag.ai-service.base-url}") String baseUrl,
             @Value("${govrag.ai-service.internal-token}") String internalToken,
-            @Value("${govrag.ai-service.timeout-seconds:40}") int timeoutSeconds
+            @Value("${govrag.ai-service.timeout-seconds:40}") int timeoutSeconds,
+            ObjectMapper objectMapper
     ) {
+        this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        this.objectMapper = objectMapper;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5_000);
         factory.setReadTimeout(timeoutSeconds * 1_000);
         this.restClient = RestClient.builder()
-                .baseUrl(baseUrl)
+                .baseUrl(this.baseUrl)
                 .requestFactory(factory)
+                .build();
+        this.streamingHttpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(Duration.ofSeconds(8))
                 .build();
         this.internalToken = internalToken;
     }
@@ -333,6 +352,135 @@ public class AiServiceClient {
             log.error("AI RAG query failed [traceId={}]", traceId, ex);
             throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "调用 AI 检索引擎失败：" + ex.getMessage());
         }
+    }
+
+    public void streamRag(
+            String maskedQuestion,
+            UserPrincipal user,
+            String strategy,
+            String qaMode,
+            String thinkingLevel,
+            int topK,
+            String traceId,
+            List<Map<String, String>> history,
+            Consumer<JsonNode> eventConsumer
+    ) {
+        Map<String, Object> authCtx = Map.of(
+                "user_id", user.getUserId(),
+                "role", user.getRole(),
+                "department", user.getDepartment(),
+                "clearance_level", user.getClearanceLevel()
+        );
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("question", maskedQuestion);
+        payload.put("auth_context", authCtx);
+        payload.put("strategy", strategy);
+        payload.put("qa_mode", qaMode != null ? qaMode : "strict");
+        if (thinkingLevel != null && !thinkingLevel.isBlank()) {
+            payload.put("thinking_level", thinkingLevel);
+        }
+        payload.put("top_k", topK);
+        payload.put("trace_id", traceId);
+        payload.put("history", history != null ? history : List.of());
+
+        try {
+            String jsonBody = objectMapper.writeValueAsString(payload);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(baseUrl + "/internal/v1/rag/query/stream"))
+                    .timeout(Duration.ofSeconds(110))
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "text/event-stream")
+                    .header("X-Internal-Token", internalToken)
+                    .header(TraceIdHolder.HEADER_NAME, traceId)
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8))
+                    .build();
+
+            HttpResponse<Stream<String>> response = streamingHttpClient.send(request, HttpResponse.BodyHandlers.ofLines());
+            if (response.statusCode() != 200) {
+                throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "AI 流式引擎返回 HTTP " + response.statusCode());
+            }
+            try (Stream<String> lines = response.body()) {
+                lines.forEach(line -> {
+                    if (line == null || !line.startsWith("data:")) {
+                        return;
+                    }
+                    String data = line.substring(5).trim();
+                    if (data.isEmpty() || "[DONE]".equals(data)) {
+                        return;
+                    }
+                    try {
+                        JsonNode node = objectMapper.readTree(data);
+                        eventConsumer.accept(node);
+                    } catch (Exception parseEx) {
+                        log.warn("Failed to parse SSE chunk: {}", parseEx.getMessage());
+                    }
+                });
+            }
+        } catch (BizException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.error("AI RAG stream failed [traceId={}]", traceId, ex);
+            throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "流式调用 AI 引擎失败：" + ex.getMessage());
+        }
+    }
+
+    public AiRagResult parseRagResultNode(JsonNode node, String defaultStrategy) {
+        List<CitationDto> citations = new ArrayList<>();
+        JsonNode citArr = node.path("citations");
+        if (citArr.isArray()) {
+            for (JsonNode c : citArr) {
+                CitationDto dto = new CitationDto();
+                dto.setChunkId(c.path("chunk_id").asText());
+                dto.setDocId(c.path("doc_id").asLong());
+                dto.setDocCode(c.path("doc_code").asText());
+                dto.setDocTitle(c.path("doc_title").asText());
+                dto.setDepartment(c.path("department").asText());
+                dto.setSecurityLevel(c.path("security_level").asInt());
+                dto.setChapter(c.path("chapter").asText());
+                dto.setArticleNo(c.path("article_no").asText());
+                dto.setSnippet(c.path("snippet").asText());
+                dto.setScore(c.path("score").asDouble());
+                citations.add(dto);
+            }
+        }
+        List<Map<String, Object>> steps = new ArrayList<>();
+        JsonNode stepArr = node.path("pipeline_steps");
+        if (stepArr.isArray()) {
+            for (JsonNode s : stepArr) {
+                Map<String, Object> st = new LinkedHashMap<>();
+                st.put("step", s.path("step").asText());
+                st.put("status", s.path("status").asText("ok"));
+                st.put("detail", s.path("detail").asText());
+                st.put("durationMs", s.path("duration_ms").asInt(0));
+                steps.add(st);
+            }
+        }
+        Map<String, Object> usageMap = null;
+        JsonNode uNode = node.path("usage");
+        if (uNode != null && !uNode.isMissingNode() && !uNode.isNull()) {
+            usageMap = new LinkedHashMap<>();
+            usageMap.put("promptTokens", uNode.path("prompt_tokens").asInt(0));
+            usageMap.put("completionTokens", uNode.path("completion_tokens").asInt(0));
+            usageMap.put("reasoningTokens", uNode.path("reasoning_tokens").asInt(0));
+            usageMap.put("totalTokens", uNode.path("total_tokens").asInt(0));
+            usageMap.put("estimatedCostCny", uNode.path("estimated_cost_cny").asDouble(0.0));
+        }
+        return new AiRagResult(
+                node.path("intent").asText("policy_qa"),
+                node.path("rewritten_query").isNull() ? null : node.path("rewritten_query").asText(null),
+                node.path("answer").asText(""),
+                node.path("reasoning_content").isNull() ? null : node.path("reasoning_content").asText(null),
+                node.path("thinking_level").asText("medium"),
+                usageMap,
+                node.path("refused").asBoolean(false),
+                node.path("refusal_reason").isNull() ? null : node.path("refusal_reason").asText(null),
+                node.path("retrieval_strategy").asText(defaultStrategy),
+                node.path("llm_provider").asText("local_extractive"),
+                node.path("authorized_pool_size").asInt(0),
+                node.path("max_confidence").asDouble(0.0),
+                citations,
+                steps
+        );
     }
 
     public JsonNode runEvaluation(int topK) {

@@ -124,14 +124,17 @@
               PII 脱敏网关拦截：敏感明文已掩码后再送检 → <code>{{ msg.meta.questionMasked }}</code>
             </div>
 
-            <details v-if="msg.meta?.reasoningContent" class="reasoning-box">
+            <details v-if="msg.meta?.reasoningContent || msg.streaming" class="reasoning-box" :open="msg.streaming && !msg.content">
               <summary class="reasoning-summary">
-                深度思考推理过程（档位：{{ thinkLabel(msg.meta.thinkingLevel) }} · 思考消耗 {{ msg.meta.usage?.reasoningTokens ?? 0 }} tokens，点击展开/收起）
+                <span v-if="msg.streaming && !msg.content">🧠 正在深度思考中（档位：{{ thinkLabel(msg.meta?.thinkingLevel) }}）...</span>
+                <span v-else-if="msg.meta?.reasoningContent">🧠 深度思考推理过程（档位：{{ thinkLabel(msg.meta?.thinkingLevel) }} · 思考消耗 {{ msg.meta?.usage?.reasoningTokens ?? '流式' }} tokens，点击展开/收起）</span>
+                <span v-else>⚡ 正在检索并生成合规解答...</span>
               </summary>
-              <div class="reasoning-text">{{ msg.meta.reasoningContent }}</div>
+              <div v-if="msg.meta?.reasoningContent" class="reasoning-text">{{ msg.meta.reasoningContent }}</div>
             </details>
 
             <div class="msg-text" v-html="msg.role === 'assistant' ? renderMarkdown(msg.content) : escapeUser(msg.content)"></div>
+            <span v-if="msg.streaming" class="stream-cursor">▍</span>
 
             <!-- 引用快捷按钮 -->
             <div v-if="msg.meta?.citations?.length" class="msg-citations-bar">
@@ -182,8 +185,11 @@
           placeholder="输入制度问题、多轮追问（如“那部门经理呢？”）或含手机号/工号测试脱敏，Enter 发送..."
           @keydown.enter.exact.prevent="handleSend"
         />
-        <el-button type="primary" :loading="sending" class="send-btn" @click="handleSend">
+        <el-button v-if="!sending" type="primary" class="send-btn" @click="handleSend">
           发送提问
+        </el-button>
+        <el-button v-else type="danger" plain class="send-btn" @click="stopStreaming">
+          停止生成
         </el-button>
       </div>
     </div>
@@ -266,7 +272,8 @@ interface ChatMessage {
   id?: number
   role: 'user' | 'assistant'
   content: string
-  meta?: QaAskResponse
+  streaming?: boolean
+  meta?: Partial<QaAskResponse> & { citations: CitationItem[]; pipelineSteps?: any[] }
   feedback?: 'UP' | 'DOWN' | null
   feedbackNote?: string | null
 }
@@ -285,6 +292,14 @@ const messages = ref<ChatMessage[]>([])
 const activeCitations = ref<CitationItem[]>([])
 const highlightedIdx = ref(0)
 const scrollRef = ref<HTMLElement | null>(null)
+let streamAbortController: AbortController | null = null
+
+function stopStreaming() {
+  if (streamAbortController) {
+    streamAbortController.abort()
+    streamAbortController = null
+  }
+}
 
 const readerVisible = ref(false)
 const readerLoading = ref(false)
@@ -396,26 +411,106 @@ async function handleSend() {
   if (!q || sending.value) return
   question.value = ''
   messages.value.push({ role: 'user', content: q })
+
+  const assistantMsg: ChatMessage = {
+    role: 'assistant',
+    content: '',
+    streaming: true,
+    meta: {
+      thinkingLevel: thinkingLevel.value,
+      reasoningContent: '',
+      citations: [],
+      pipelineSteps: []
+    },
+    feedback: null,
+    feedbackNote: null
+  }
+  messages.value.push(assistantMsg)
+  const reactiveAssistant = messages.value[messages.value.length - 1]
   await scrollToBottom()
 
   sending.value = true
+  streamAbortController = new AbortController()
   try {
-    const res = await qaApi.ask(q, strategy.value, 5, currentSessionId.value, qaMode.value, thinkingLevel.value)
-    currentSessionId.value = res.sessionId
-    messages.value.push({
-      id: res.messageId,
-      role: 'assistant',
-      content: res.answer,
-      meta: res,
-      feedback: null,
-      feedbackNote: null
-    })
-    activeCitations.value = res.citations || []
-    highlightedIdx.value = 0
-    await loadSessions()
-    await scrollToBottom()
+    await qaApi.askStream(
+      {
+        question: q,
+        strategy: strategy.value,
+        qaMode: qaMode.value,
+        thinkingLevel: thinkingLevel.value,
+        topK: 5,
+        sessionId: currentSessionId.value
+      },
+      {
+        onGateway: (ev) => {
+          currentSessionId.value = ev.sessionId
+          reactiveAssistant.meta = {
+            ...(reactiveAssistant.meta || { citations: [] }),
+            sessionId: ev.sessionId,
+            traceId: ev.traceId,
+            desensitized: ev.desensitized,
+            desensitizeTypes: ev.desensitizeTypes,
+            questionMasked: ev.questionMasked,
+            pipelineSteps: ev.pipelineSteps || []
+          }
+        },
+        onMeta: (ev) => {
+          reactiveAssistant.meta = {
+            ...(reactiveAssistant.meta || { citations: [] }),
+            intent: ev.intent,
+            rewrittenQuery: ev.rewrittenQuery,
+            thinkingLevel: ev.thinkingLevel,
+            retrievalStrategy: ev.retrievalStrategy,
+            authorizedPoolSize: ev.authorizedPoolSize,
+            maxConfidence: ev.maxConfidence,
+            citations: ev.citations || [],
+            pipelineSteps: ev.pipelineSteps || reactiveAssistant.meta?.pipelineSteps || []
+          }
+          if (ev.citations?.length) {
+            activeCitations.value = ev.citations
+            highlightedIdx.value = 0
+          }
+          scrollToBottom()
+        },
+        onReasoningDelta: (delta) => {
+          if (reactiveAssistant.meta) {
+            reactiveAssistant.meta.reasoningContent = (reactiveAssistant.meta.reasoningContent || '') + delta
+          }
+          scrollToBottom()
+        },
+        onContentDelta: (delta) => {
+          reactiveAssistant.content += delta
+          scrollToBottom()
+        },
+        onDone: (finalData) => {
+          currentSessionId.value = finalData.sessionId
+          reactiveAssistant.id = finalData.messageId
+          reactiveAssistant.content = finalData.answer
+          reactiveAssistant.meta = finalData
+          reactiveAssistant.streaming = false
+          activeCitations.value = finalData.citations || []
+          highlightedIdx.value = 0
+          loadSessions()
+          scrollToBottom()
+        },
+        onError: (msg) => {
+          ElMessage.error(msg)
+          reactiveAssistant.streaming = false
+        }
+      },
+      streamAbortController.signal
+    )
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      reactiveAssistant.content += reactiveAssistant.content ? '\n\n*（已手动停止生成）*' : '*（已手动停止生成）*'
+    } else {
+      ElMessage.error(err?.message || '流式生成中断')
+    }
   } finally {
+    reactiveAssistant.streaming = false
     sending.value = false
+    streamAbortController = null
+    await scrollToBottom()
   }
 }
 
@@ -732,6 +827,15 @@ onMounted(async () => {
   line-height: 1.65;
   color: #64748b;
   white-space: pre-wrap;
+}
+.stream-cursor {
+  display: inline-block;
+  color: #2563eb;
+  font-weight: 700;
+  animation: blink-cur 0.9s steps(2, start) infinite;
+}
+@keyframes blink-cur {
+  to { visibility: hidden; }
 }
 .msg-citations-bar {
   margin-top: 10px;

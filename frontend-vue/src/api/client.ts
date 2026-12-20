@@ -152,6 +152,76 @@ export const qaApi = {
       topK,
       sessionId: sessionId || undefined
     }).then((r) => r.data.data),
+  askStream: async (
+    payload: {
+      question: string
+      strategy: string
+      qaMode: 'strict' | 'general'
+      thinkingLevel: 'off' | 'low' | 'medium' | 'high'
+      topK: number
+      sessionId?: number | null
+    },
+    handlers: {
+      onGateway?: (ev: any) => void
+      onMeta?: (ev: any) => void
+      onReasoningDelta?: (delta: string) => void
+      onContentDelta?: (delta: string) => void
+      onDone?: (data: QaAskResponse) => void
+      onError?: (msg: string) => void
+    },
+    signal?: AbortSignal
+  ) => {
+    const token = localStorage.getItem('govrag_token')
+    const resp = await fetch('/api/v1/qa/ask/stream', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({
+        question: payload.question,
+        strategy: payload.strategy,
+        qaMode: payload.qaMode,
+        thinkingLevel: payload.thinkingLevel,
+        topK: payload.topK,
+        sessionId: payload.sessionId || undefined
+      }),
+      signal
+    })
+    if (!resp.ok || !resp.body) {
+      const errText = await resp.text().catch(() => '')
+      throw new Error(errText || `流式请求失败 (HTTP ${resp.status})`)
+    }
+    const reader = resp.body.getReader()
+    const decoder = new TextDecoder('utf-8')
+    let buffer = ''
+
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split(/\r?\n/)
+      buffer = lines.pop() || ''
+      for (const rawLine of lines) {
+        const line = rawLine.trim()
+        if (!line.startsWith('data:')) continue
+        const jsonStr = line.slice(5).trim()
+        if (!jsonStr || jsonStr === '[DONE]') continue
+        try {
+          const ev = JSON.parse(jsonStr)
+          if (ev.type === 'gateway') handlers.onGateway?.(ev)
+          else if (ev.type === 'meta') handlers.onMeta?.(ev)
+          else if (ev.type === 'reasoning_delta') handlers.onReasoningDelta?.(ev.delta || '')
+          else if (ev.type === 'content_delta') handlers.onContentDelta?.(ev.delta || '')
+          else if (ev.type === 'done') handlers.onDone?.(ev.data)
+          else if (ev.type === 'error') handlers.onError?.(ev.message || '流式生成失败')
+        } catch {
+          // ignore partial non-JSON lines
+        }
+      }
+    }
+  },
   feedback: (messageId: number, feedback: 'UP' | 'DOWN', note?: string) =>
     http.post<ApiEnvelope<any>>(`/qa/messages/${messageId}/feedback`, { feedback, note }).then((r) => r.data.data)
 }

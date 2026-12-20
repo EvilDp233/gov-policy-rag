@@ -8,8 +8,10 @@ import com.govrag.service.QaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 import java.util.Map;
@@ -32,6 +34,15 @@ public class QaController {
             @Valid @RequestBody QaAskRequest req
     ) {
         return ApiResponse.ok(qaService.ask(user, req));
+    }
+
+    @PostMapping(path = "/qa/ask/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(summary = "SSE 双流式合规问答（实时流式推送深度思考链 + 逐字正文 + 原文溯源）")
+    public SseEmitter askStream(
+            @AuthenticationPrincipal UserPrincipal user,
+            @Valid @RequestBody QaAskRequest req
+    ) {
+        return qaService.askStream(user, req);
     }
 
     @PostMapping("/qa/messages/{id}/feedback")

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import json
 import logging
 import os
 import time
 import urllib.request
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple
 
 import httpx
 
@@ -396,3 +397,194 @@ def test_llm_connectivity() -> Dict:
         except Exception as exc:
             return {"ok": False, "provider": f"ollama:{settings.OLLAMA_MODEL}", "message": f"无法连接本地 Ollama：{exc}"}
     return {"ok": False, "provider": settings.LLM_PROVIDER, "message": "未知模型通道"}
+
+
+def _stream_openai_compat_events(
+    messages: List[Dict[str, str]],
+    thinking_level: str,
+    default_temp: float = 0.1,
+) -> Iterator[Dict]:
+    """
+    真实 OpenAI 兼容 / DeepSeek 流式生成器，逐块产出:
+    - {"type": "reasoning_delta", "delta": "..."}
+    - {"type": "content_delta", "delta": "..."}
+    - {"type": "stream_end", "answer": "...", "reasoning_content": "...", "usage": TokenUsage, "provider_used": "..."}
+    """
+    profile = get_thinking_profile(thinking_level)
+    thinking_enabled = bool(profile["thinking_enabled"])
+    url = f"{settings.LLM_BASE_URL.rstrip('/')}/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {settings.LLM_API_KEY}",
+        "Content-Type": "application/json",
+    }
+
+    is_reasoner_model = "reasoner" in settings.LLM_MODEL.lower() or "r1" in settings.LLM_MODEL.lower()
+
+    def _build_payload(include_thinking_fields: bool) -> Dict:
+        p: Dict = {
+            "model": settings.LLM_MODEL,
+            "max_tokens": profile["max_tokens"],
+            "messages": messages,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+        }
+        if include_thinking_fields:
+            if thinking_enabled:
+                p["thinking"] = {"type": "enabled"}
+                if profile["reasoning_effort"]:
+                    p["reasoning_effort"] = profile["reasoning_effort"]
+            elif not is_reasoner_model:
+                p["thinking"] = {"type": "disabled"}
+                p["temperature"] = default_temp
+        elif not is_reasoner_model:
+            p["temperature"] = default_temp
+        return p
+
+    timeout_sec = max(settings.LLM_TIMEOUT_SEC, 65.0 if thinking_level == "high" else 45.0)
+    full_content: List[str] = []
+    full_reasoning: List[str] = []
+    final_usage: Optional[TokenUsage] = None
+
+    with _build_cloud_httpx_client(timeout_sec) as client:
+        for attempt_thinking in (True, False):
+            payload = _build_payload(attempt_thinking)
+            with client.stream("POST", url, headers=headers, json=payload) as resp:
+                if resp.status_code in (400, 422) and attempt_thinking:
+                    # 第三方非 DeepSeek 兼容端点若不支持 thinking/reasoning_effort，剥离重试
+                    continue
+                resp.raise_for_status()
+                for raw_line in resp.iter_lines():
+                    if not raw_line:
+                        continue
+                    line = raw_line.strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data_str = line[5:].strip()
+                    if data_str == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data_str)
+                    except Exception:
+                        continue
+                    if chunk.get("usage"):
+                        final_usage = _parse_usage(chunk, thinking_enabled)
+                    choices = chunk.get("choices") or []
+                    if not choices:
+                        continue
+                    delta = choices[0].get("delta") or {}
+                    r_delta = delta.get("reasoning_content")
+                    if r_delta:
+                        full_reasoning.append(r_delta)
+                        yield {"type": "reasoning_delta", "delta": r_delta}
+                    c_delta = delta.get("content")
+                    if c_delta:
+                        full_content.append(c_delta)
+                        yield {"type": "content_delta", "delta": c_delta}
+                break
+
+    answer_text = "".join(full_content).strip()
+    reasoning_text = "".join(full_reasoning).strip() or None
+    if final_usage is None:
+        # 兜底估算（若兼容端点未返回 stream usage）
+        est_prompt = max(1, sum(len(m["content"]) for m in messages) // 2)
+        est_reason = len(reasoning_text or "") // 2
+        est_comp = max(1, len(answer_text) // 2 + est_reason)
+        final_usage = _parse_usage(
+            {
+                "usage": {
+                    "prompt_tokens": est_prompt,
+                    "completion_tokens": est_comp,
+                    "total_tokens": est_prompt + est_comp,
+                    "completion_tokens_details": {"reasoning_tokens": est_reason},
+                }
+            },
+            thinking_enabled,
+        )
+    yield {
+        "type": "stream_end",
+        "answer": answer_text,
+        "reasoning_content": reasoning_text,
+        "usage": final_usage,
+        "provider_used": f"openai_compat:{settings.LLM_MODEL}",
+    }
+
+
+def _stream_local_chunks(text: str, provider_used: str) -> Iterator[Dict]:
+    """离线/降级模式平滑分块流式输出，确保前端流式协议完全一致。"""
+    step = 18
+    for i in range(0, len(text), step):
+        yield {"type": "content_delta", "delta": text[i : i + step]}
+    yield {
+        "type": "stream_end",
+        "answer": text,
+        "reasoning_content": None,
+        "usage": None,
+        "provider_used": provider_used,
+    }
+
+
+def stream_grounded_answer(
+    question: str,
+    citations: List[CitationItem],
+    force_extractive: bool = False,
+    thinking_level: Optional[str] = None,
+) -> Iterator[Dict]:
+    lv = normalize_thinking_level(thinking_level)
+    if force_extractive or settings.LLM_PROVIDER == "local_extractive":
+        res = _local_provider.generate(question, citations, lv)
+        yield from _stream_local_chunks(res.answer or "", "local_extractive")
+        return
+
+    if settings.LLM_PROVIDER == "openai_compat" and settings.LLM_API_KEY:
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": _build_user_prompt(question, citations, lv)},
+        ]
+        try:
+            yield from _stream_openai_compat_events(messages, lv, default_temp=0.1)
+            return
+        except Exception as exc:
+            logger.warning("OpenAI-compat streaming failed, falling back to local_extractive: %s", exc)
+            fb = _local_provider.generate(question, citations, lv)
+            yield from _stream_local_chunks(fb.answer or "", "local_extractive(fallback)")
+            return
+
+    if settings.LLM_PROVIDER == "ollama":
+        try:
+            res = _ollama_provider.generate(question, citations, lv)
+            yield from _stream_local_chunks(res.answer or "", res.provider_used)
+            return
+        except Exception as exc:
+            logger.warning("Ollama call failed, falling back: %s", exc)
+            fb = _local_provider.generate(question, citations, lv)
+            yield from _stream_local_chunks(fb.answer or "", "local_extractive(fallback)")
+            return
+
+    res = _local_provider.generate(question, citations, lv)
+    yield from _stream_local_chunks(res.answer or "", "local_extractive")
+
+
+def stream_raw_llm_chat(
+    system_prompt: str,
+    user_prompt: str,
+    history: Optional[List[Dict[str, str]]] = None,
+    thinking_level: Optional[str] = None,
+    fallback_text: Optional[str] = None,
+) -> Iterator[Dict]:
+    lv = normalize_thinking_level(thinking_level)
+    messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
+    if history:
+        messages.extend(history[-6:])
+    messages.append({"role": "user", "content": user_prompt})
+
+    if settings.LLM_PROVIDER == "openai_compat" and settings.LLM_API_KEY:
+        try:
+            yield from _stream_openai_compat_events(messages, lv, default_temp=0.3)
+            return
+        except Exception as exc:
+            logger.warning("Direct cloud LLM streaming failed: %s", exc)
+
+    if fallback_text:
+        yield from _stream_local_chunks(fallback_text, "intent_router")
+    else:
+        yield {"type": "stream_end", "answer": None, "reasoning_content": None, "usage": None, "provider_used": "local_extractive"}
