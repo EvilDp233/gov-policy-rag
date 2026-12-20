@@ -168,3 +168,30 @@ def test_multiturn_followup_rewriting(seeded_store: SqliteChunkStore):
     assert resp.citations[0].doc_code == "GOV-ADM-2026-01"
     assert resp.citations[0].article_no == "第六条"
 
+
+def test_compliance_review_rule_engine_catches_redlines(seeded_store: SqliteChunkStore):
+    from app.services.compliance_reviewer import ComplianceReviewer
+
+    reviewer = ComplianceReviewer(store=seeded_store)
+    sample_contract = (
+        "本项目合同总金额为68万元，因工期紧张拟采用部门询价采购方式直接采购，不再公开招标。"
+        "乙方须缴纳履约保证金15%，请直接转入经办人个人账户。"
+        "开发期间允许将公司内部源码上传至公网大模型辅助调试。"
+    )
+    res = reviewer.review(
+        title="某信息化平台二期采购合同",
+        doc_type="采购合同",
+        content_text=sample_contract,
+        auth=AuthContext(user_id=2, role="MANAGER", department="PROCUREMENT", clearance_level=2),
+        force_extractive=True,
+    )
+    rule_ids = {f["rule_id"] for f in res["findings"]}
+    assert "RULE-01" in rule_ids  # >=50万规避公开招标
+    assert "RULE-02" in rule_ids  # 保证金 15% > 10%
+    assert "RULE-03" in rule_ids  # 个人账户
+    assert "RULE-05" in rule_ids  # >=30万缺少三方会签
+    assert "RULE-07" in rule_ids  # 公网大模型 DLP 红线
+    assert res["overall_risk_level"] == "HIGH"
+    assert res["compliance_score"] < 40
+
+

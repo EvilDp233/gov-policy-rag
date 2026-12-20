@@ -31,6 +31,10 @@
             <el-icon><Document /></el-icon>
             <span>制度知识库</span>
           </el-menu-item>
+          <el-menu-item index="/review">
+            <el-icon><Checked /></el-icon>
+            <span>合同合规审查</span>
+          </el-menu-item>
 
           <template v-if="auth.isAdmin">
             <div class="menu-group-label" style="margin-top: 16px">安全治理与评测中心</div>

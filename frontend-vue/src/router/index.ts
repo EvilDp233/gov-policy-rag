@@ -34,6 +34,12 @@ const router = createRouter({
           meta: { title: '制度知识库管理' }
         },
         {
+          path: 'review',
+          name: 'ComplianceReview',
+          component: () => import('@/views/ComplianceReviewView.vue'),
+          meta: { title: '合同与采购智能合规审查' }
+        },
+        {
           path: 'rbac',
           name: 'RbacMatrix',
           component: () => import('@/views/RbacMatrixView.vue'),

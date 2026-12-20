@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.core.security import verify_internal_token
 from app.schemas.models import (
     ChunkItem,
+    ComplianceReviewRequest,
     EvalRunRequest,
     EvalRunResponse,
     IndexStatusRequest,
@@ -19,6 +20,7 @@ from app.schemas.models import (
     RuntimeConfigUpdate,
 )
 from app.services.chunker import split_policy_into_chunks
+from app.services.compliance_reviewer import compliance_reviewer
 from app.services.embedder import embedder
 from app.services.evaluator import offline_evaluator
 from app.services.llm_provider import test_llm_connectivity
@@ -221,3 +223,21 @@ def run_evaluation(req: EvalRunRequest) -> EvalRunResponse:
         return offline_evaluator.run(top_k=req.top_k)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/review/analyze", dependencies=[Depends(verify_internal_token)])
+def analyze_compliance_review(req: ComplianceReviewRequest) -> Dict:
+    try:
+        text = extract_text_from_input(req.content_text, req.file_base64, req.file_format)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"待审文档解析失败: {exc}")
+    result = compliance_reviewer.review(
+        title=req.title,
+        doc_type=req.doc_type,
+        content_text=text,
+        auth=req.auth_context,
+        thinking_level=req.thinking_level,
+        force_extractive=req.force_extractive,
+    )
+    result["extracted_text"] = text
+    return result

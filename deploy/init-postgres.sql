@@ -93,6 +93,28 @@ CREATE TABLE IF NOT EXISTS eval_run (
     created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS compliance_review (
+    id                  BIGSERIAL PRIMARY KEY,
+    trace_id            VARCHAR(64)  NOT NULL UNIQUE,
+    user_id             BIGINT       NOT NULL,
+    username            VARCHAR(64)  NOT NULL,
+    department          VARCHAR(32)  NOT NULL,
+    title               VARCHAR(200) NOT NULL,
+    doc_type            VARCHAR(64)  NOT NULL,
+    detected_amount_wan DOUBLE PRECISION,
+    compliance_score    INT          NOT NULL,
+    overall_risk_level  VARCHAR(16)  NOT NULL,
+    high_risk_count     INT          NOT NULL DEFAULT 0,
+    medium_risk_count   INT          NOT NULL DEFAULT 0,
+    low_risk_count      INT          NOT NULL DEFAULT 0,
+    summary             TEXT         NOT NULL,
+    content_masked      TEXT         NOT NULL,
+    result_json         TEXT         NOT NULL,
+    llm_provider        VARCHAR(64)  NOT NULL,
+    latency_ms          INT          NOT NULL DEFAULT 0,
+    created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- AI 微服务切片与向量索引表（生产 pgvector 模式）
 CREATE TABLE IF NOT EXISTS policy_chunk (
     chunk_id        VARCHAR(64)  PRIMARY KEY,

@@ -273,3 +273,14 @@ export const settingsApi = {
   updateAi: (payload: Record<string, any>) => http.put<ApiEnvelope<any>>('/settings/ai', payload).then((r) => r.data.data),
   testAi: () => http.post<ApiEnvelope<any>>('/settings/ai/test').then((r) => r.data.data)
 }
+
+export const reviewApi = {
+  list: () => http.get<ApiEnvelope<any[]>>('/reviews').then((r) => r.data.data),
+  detail: (id: number) => http.get<ApiEnvelope<any>>(`/reviews/${id}`).then((r) => r.data.data),
+  analyze: (formData: FormData) =>
+    http.post<ApiEnvelope<any>>('/reviews/analyze', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    }).then((r) => r.data.data),
+  exportHtml: (id: number) => http.get(`/reviews/${id}/report`, { responseType: 'blob' }),
+  remove: (id: number) => http.delete<ApiEnvelope<any>>(`/reviews/${id}`).then((r) => r.data.data)
+}

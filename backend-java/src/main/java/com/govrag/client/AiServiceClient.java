@@ -505,6 +505,49 @@ public class AiServiceClient {
         }
     }
 
+    public JsonNode analyzeComplianceReview(
+            String title,
+            String docType,
+            String contentText,
+            String fileBase64,
+            String fileFormat,
+            UserPrincipal user,
+            String thinkingLevel
+    ) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("title", title);
+        payload.put("doc_type", docType);
+        payload.put("content_text", contentText);
+        payload.put("file_base64", fileBase64);
+        payload.put("file_format", fileFormat);
+        payload.put("thinking_level", thinkingLevel != null ? thinkingLevel : "medium");
+        payload.put("auth_context", Map.of(
+                "user_id", user.getUserId(),
+                "role", user.getRole(),
+                "department", user.getDepartment(),
+                "clearance_level", user.getClearanceLevel()
+        ));
+        try {
+            JsonNode node = restClient.post()
+                    .uri("/internal/v1/review/analyze")
+                    .header("X-Internal-Token", internalToken)
+                    .header(TraceIdHolder.HEADER_NAME, TraceIdHolder.getOrGenerate())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (node == null) {
+                throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "合同合规审查返回为空");
+            }
+            return node;
+        } catch (BizException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.error("Compliance review call failed", ex);
+            throw new BizException(ErrorCode.AI_SERVICE_UNAVAILABLE, "调用合同合规审查引擎失败：" + ex.getMessage());
+        }
+    }
+
     public record UpsertIndexResult(int chunkCount, String extractedText) {}
 
     public record AiRagResult(

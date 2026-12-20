@@ -168,3 +168,14 @@ class EvalRunResponse(BaseModel):
     llm_provider: str
     strategies: Dict[str, StrategyMetrics]
     details: List[EvalCaseResult]
+
+
+class ComplianceReviewRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=200)
+    doc_type: str = Field(default="采购合同")
+    content_text: Optional[str] = None
+    file_base64: Optional[str] = None
+    file_format: Optional[str] = "txt"
+    auth_context: AuthContext
+    thinking_level: str = Field(default="medium", pattern="^(off|low|medium|high)$")
+    force_extractive: bool = False
