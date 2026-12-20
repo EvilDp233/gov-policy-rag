@@ -14,8 +14,9 @@
         <div class="kpi-val danger">{{ stats.refusedCount }}</div>
       </div>
       <div class="gov-card kpi-card">
-        <div class="kpi-label">平均端到端耗时</div>
+        <div class="kpi-label">平均耗时 / 缓存命中 / 慢查询</div>
         <div class="kpi-val">{{ stats.avgLatencyMs }} ms</div>
+        <div class="kpi-sub">⚡ 缓存 {{ stats.cacheHitCount || 0 }} 次 · 慢查询 {{ stats.slowQueryCount || 0 }} 次</div>
       </div>
     </div>
 
@@ -60,11 +61,14 @@
             <span v-else style="color: #94a3b8">-</span>
           </template>
         </el-table-column>
-        <el-table-column label="结果状态" width="115">
+        <el-table-column label="结果状态" width="145">
           <template #default="{ row }">
-            <el-tag :type="row.refused ? 'danger' : 'success'" size="small">
-              {{ row.refused ? '合规拒答' : '溯源作答' }}
-            </el-tag>
+            <div style="display: flex; gap: 4px; flex-wrap: wrap">
+              <el-tag :type="row.refused ? 'danger' : 'success'" size="small">
+                {{ row.refused ? '合规拒答' : '溯源作答' }}
+              </el-tag>
+              <el-tag v-if="row.cacheHit" type="success" size="small" effect="dark">⚡缓存</el-tag>
+            </div>
           </template>
         </el-table-column>
         <el-table-column label="用户反馈" width="120">
@@ -83,7 +87,14 @@
             <span>{{ row.thinkingLevel || '-' }} / {{ row.totalTokens || 0 }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="latencyMs" label="耗时(ms)" width="85" align="right" />
+        <el-table-column label="耗时(ms)" width="115" align="right">
+          <template #default="{ row }">
+            <span :style="{ color: row.slowQuery ? '#dc2626' : '#0f172a', fontWeight: row.slowQuery ? 700 : 400 }">
+              {{ row.latencyMs }}
+            </span>
+            <el-tag v-if="row.slowQuery" type="danger" size="small" effect="plain" style="margin-left: 4px">慢</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="createdAt" label="时间" width="165" />
       </el-table>
 
@@ -114,6 +125,8 @@ const stats = ref({
   todayQueries: 0,
   desensitizedCount: 0,
   refusedCount: 0,
+  cacheHitCount: 0,
+  slowQueryCount: 0,
   avgLatencyMs: 0
 })
 const filters = ref<{ keyword: string; username?: string; refused?: boolean; desensitized?: boolean }>({
@@ -193,6 +206,11 @@ onMounted(() => {
 }
 .kpi-val.danger {
   color: #dc2626;
+}
+.kpi-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #64748b;
 }
 .table-card {
   padding: 18px;

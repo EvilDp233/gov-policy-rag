@@ -1,6 +1,7 @@
 package com.govrag.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.govrag.cache.PermissionScopedQaCache;
 import com.govrag.client.AiServiceClient;
 import com.govrag.common.BizException;
 import com.govrag.common.ErrorCode;
@@ -27,10 +28,12 @@ public class DocumentService {
 
     private final PolicyDocumentMapper documentMapper;
     private final AiServiceClient aiServiceClient;
+    private final PermissionScopedQaCache qaCache;
 
-    public DocumentService(PolicyDocumentMapper documentMapper, AiServiceClient aiServiceClient) {
+    public DocumentService(PolicyDocumentMapper documentMapper, AiServiceClient aiServiceClient, PermissionScopedQaCache qaCache) {
         this.documentMapper = documentMapper;
         this.aiServiceClient = aiServiceClient;
+        this.qaCache = qaCache;
     }
 
     public List<Map<String, Object>> listVisibleDocuments(
@@ -144,6 +147,7 @@ public class DocumentService {
             doc.setIndexStatus("INDEXED");
             doc.setUpdatedAt(LocalDateTime.now());
             documentMapper.updateById(doc);
+            qaCache.invalidateAll();
         } catch (BizException ex) {
             doc.setIndexStatus("FAILED");
             documentMapper.updateById(doc);
@@ -182,6 +186,7 @@ public class DocumentService {
         doc.setUpdatedAt(LocalDateTime.now());
         documentMapper.updateById(doc);
         aiServiceClient.updateDocumentStatus(docId, normalized);
+        qaCache.invalidateAll();
         return toSummaryMap(doc);
     }
 
@@ -192,6 +197,7 @@ public class DocumentService {
         requireDoc(docId);
         documentMapper.deleteById(docId);
         aiServiceClient.deleteDocument(docId);
+        qaCache.invalidateAll();
     }
 
     public Map<String, Object> syncAllToAiIndex() {
@@ -219,6 +225,9 @@ public class DocumentService {
                 documentMapper.updateById(doc);
                 failed++;
             }
+        }
+        if (synced > 0) {
+            qaCache.invalidateAll();
         }
         return Map.of("total", docs.size(), "synced", synced, "failed", failed);
     }

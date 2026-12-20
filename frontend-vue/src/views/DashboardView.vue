@@ -13,6 +13,7 @@
       </div>
       <div class="banner-actions">
         <el-button type="primary" @click="router.push('/chat')">发起合规问答</el-button>
+        <el-button plain @click="router.push('/review')">合同合规审查</el-button>
         <el-button plain @click="router.push('/documents')">浏览授权制度</el-button>
         <el-button v-if="auth.isAdmin" plain type="success" @click="router.push('/evaluation')">查看评测看板</el-button>
       </div>
@@ -54,6 +55,28 @@
         </div>
         <div class="kpi-val ok">👍 {{ kpis.feedbackUp }} <span class="kpi-unit">/ 👎 {{ kpis.feedbackDown }}</span></div>
         <div class="kpi-foot">支持逐条点踩纠错沉淀至审计台账</div>
+      </div>
+    </div>
+
+    <!-- RBAC 权限隔离缓存与 FinOps 慢查询可观测性条 -->
+    <div class="gov-card finops-bar">
+      <div class="finops-left">
+        <div class="finops-title">
+          <el-tag size="small" type="success" effect="dark">FinOps · 零越权缓存</el-tag>
+          <span>RBAC 权限域隔离缓存 &amp; 慢查询可观测性</span>
+          <el-tag size="small" type="info" effect="plain">语料版本 v{{ cacheStats.corpusVersion }}</el-tag>
+        </div>
+        <div class="finops-metrics">
+          <span>命中率：<strong>{{ cacheStats.hitRatePct }}%</strong>（{{ cacheStats.hits }} 命中 / {{ cacheStats.misses }} 穿透）</span>
+          <span>活跃缓存键：<strong>{{ cacheStats.activeEntries }}</strong> 条</span>
+          <span>累计省流：<strong>{{ cacheStats.savedTokens }} tok</strong>（≈ ¥{{ Number(cacheStats.savedCostCny || 0).toFixed(4) }}）</span>
+          <span>慢查询告警（≥3.5s）：<strong :class="{ 'danger-num': (kpis.slowQueryCount || 0) > 0 }">{{ kpis.slowQueryCount || 0 }} 次</strong></span>
+        </div>
+      </div>
+      <div class="finops-actions" v-if="auth.isAdmin">
+        <el-button size="small" type="warning" plain :loading="clearingCache" @click="handleClearCache">
+          清空权限隔离缓存 (v{{ cacheStats.corpusVersion }} → v{{ (cacheStats.corpusVersion || 1) + 1 }})
+        </el-button>
       </div>
     </div>
 
@@ -115,12 +138,14 @@
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import * as echarts from 'echarts'
-import { dashboardApi } from '@/api/client'
+import { ElMessage } from 'element-plus'
+import { cacheApi, dashboardApi } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
 const auth = useAuthStore()
 const loading = ref(false)
+const clearingCache = ref(false)
 const overview = ref<any>(null)
 const trendChartEl = ref<HTMLElement | null>(null)
 const pieChartEl = ref<HTMLElement | null>(null)
@@ -136,10 +161,43 @@ const kpis = computed(() => overview.value?.kpis || {
   refusedCount: 0,
   avgLatencyMs: 0,
   feedbackUp: 0,
-  feedbackDown: 0
+  feedbackDown: 0,
+  totalTokens: 0,
+  cacheHitCount: 0,
+  slowQueryCount: 0
+})
+const cacheStats = computed(() => overview.value?.cacheStats || {
+  corpusVersion: 1,
+  activeEntries: 0,
+  hits: 0,
+  misses: 0,
+  hitRatePct: 0,
+  savedTokens: 0,
+  savedCostCny: 0
 })
 const visibleDocs = computed(() => overview.value?.visibleDocuments || [])
 const recentSessions = computed(() => overview.value?.recentSessions || [])
+
+async function loadOverview() {
+  loading.value = true
+  try {
+    overview.value = await dashboardApi.overview()
+    await renderCharts()
+  } finally {
+    loading.value = false
+  }
+}
+
+async function handleClearCache() {
+  clearingCache.value = true
+  try {
+    const res = await cacheApi.clear()
+    ElMessage.success(res.message || '权限隔离缓存已清空')
+    await loadOverview()
+  } finally {
+    clearingCache.value = false
+  }
+}
 
 function formatTime(v: string) {
   return v ? String(v).replace('T', ' ').slice(0, 16) : ''
@@ -184,13 +242,7 @@ async function renderCharts() {
 }
 
 onMounted(async () => {
-  loading.value = true
-  try {
-    overview.value = await dashboardApi.overview()
-    await renderCharts()
-  } finally {
-    loading.value = false
-  }
+  await loadOverview()
 })
 
 onBeforeUnmount(() => {
@@ -269,6 +321,34 @@ onBeforeUnmount(() => {
 .kpi-foot {
   font-size: 12px;
   color: #94a3b8;
+}
+.finops-bar {
+  padding: 14px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  border-left: 4px solid #10b981;
+}
+.finops-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+}
+.finops-metrics {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 12.8px;
+  color: #475569;
+}
+.finops-metrics strong {
+  color: #0f172a;
 }
 .chart-grid {
   display: grid;

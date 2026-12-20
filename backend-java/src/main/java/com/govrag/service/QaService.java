@@ -1,8 +1,8 @@
 package com.govrag.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.govrag.cache.PermissionScopedQaCache;
 import com.govrag.client.AiServiceClient;
 import com.govrag.common.BizException;
 import com.govrag.common.ErrorCode;
@@ -41,10 +41,12 @@ public class QaService {
 
     private static final Logger log = LoggerFactory.getLogger(QaService.class);
     private static final Set<String> VALID_STRATEGIES = Set.of("hybrid_rerank", "vector_only", "bm25_only");
+    private static final int SLOW_QUERY_THRESHOLD_MS = 3500;
 
     private final PiiDesensitizer piiDesensitizer;
     private final RateLimiterService rateLimiterService;
     private final AiServiceClient aiServiceClient;
+    private final PermissionScopedQaCache qaCache;
     private final QaAuditLogMapper auditLogMapper;
     private final QaSessionMapper sessionMapper;
     private final QaMessageMapper messageMapper;
@@ -55,6 +57,7 @@ public class QaService {
             PiiDesensitizer piiDesensitizer,
             RateLimiterService rateLimiterService,
             AiServiceClient aiServiceClient,
+            PermissionScopedQaCache qaCache,
             QaAuditLogMapper auditLogMapper,
             QaSessionMapper sessionMapper,
             QaMessageMapper messageMapper,
@@ -64,6 +67,7 @@ public class QaService {
         this.piiDesensitizer = piiDesensitizer;
         this.rateLimiterService = rateLimiterService;
         this.aiServiceClient = aiServiceClient;
+        this.qaCache = qaCache;
         this.auditLogMapper = auditLogMapper;
         this.sessionMapper = sessionMapper;
         this.messageMapper = messageMapper;
@@ -190,112 +194,38 @@ public class QaService {
         userMsg.setCreatedAt(LocalDateTime.now());
         messageMapper.insert(userMsg);
 
-        // 6. 调用 Python AI 微服务（强制透传服务端解析的 JWT 权限上下文、思考档位与历史对话）
-        AiServiceClient.AiRagResult aiRes = aiServiceClient.queryRag(
-                inputMask.getMaskedText(), user, strategy, qaMode, thinkingLevel, topK, traceId, recentHistory
-        );
+        List<Map<String, Object>> gatewaySteps = buildGatewaySteps(user, inputMask);
 
-        // 7. 输出端二次脱敏校验
-        DesensitizeResult outputMask = piiDesensitizer.desensitize(aiRes.answer());
-        int latencyMs = (int) ((System.nanoTime() - startNs) / 1_000_000L);
+        // 6. RBAC 权限隔离缓存查询（仅首轮、无 PII 脱敏的独立问题参与缓存，防止多轮指代误命中或个人上下文泄露）
+        boolean cacheEligible = recentHistory.isEmpty() && !inputMask.isDesensitized();
+        String cacheKey = cacheEligible
+                ? qaCache.buildKey(user, strategy, qaMode, thinkingLevel, inputMask.getMaskedText())
+                : null;
+        AiServiceClient.AiRagResult cached = cacheEligible ? qaCache.get(cacheKey) : null;
+        boolean cacheHit = cached != null;
 
-        // 8. 组合全链路安全流水线步骤（Java 网关层 + Python 检索层）
-        List<Map<String, Object>> fullSteps = new ArrayList<>();
-        fullSteps.add(Map.of(
-                "step", "JWT + RBAC 鉴权",
-                "status", "ok",
-                "detail", SecurityLevel.deptLabel(user.getDepartment()) + " · " + SecurityLevel.label(user.getClearanceLevel()),
-                "durationMs", 1
-        ));
-        fullSteps.add(Map.of(
-                "step", "PII 双端脱敏网关",
-                "status", inputMask.isDesensitized() ? "warn" : "ok",
-                "detail", inputMask.isDesensitized()
-                        ? "已自动掩码敏感信息：" + String.join(", ", inputMask.getTypes())
-                        : "未检出个人敏感信息",
-                "durationMs", 1
-        ));
-        if (aiRes.pipelineSteps() != null) {
-            fullSteps.addAll(aiRes.pipelineSteps());
+        AiServiceClient.AiRagResult aiRes;
+        if (cacheHit) {
+            aiRes = cached;
+        } else {
+            // 7. 未命中则调用 Python AI 微服务（强制透传服务端解析的 JWT 权限上下文、思考档位与历史对话）
+            aiRes = aiServiceClient.queryRag(
+                    inputMask.getMaskedText(), user, strategy, qaMode, thinkingLevel, topK, traceId, recentHistory
+            );
+            if (isCacheableResult(cacheEligible, aiRes)) {
+                qaCache.put(cacheKey, aiRes);
+            }
         }
 
-        // 9. 组装响应对象
-        CitationDto.QaAskResponse response = new CitationDto.QaAskResponse();
-        response.setSessionId(session.getId());
-        response.setTraceId(traceId);
-        response.setIntent(aiRes.intent());
-        response.setRewrittenQuery(aiRes.rewrittenQuery());
-        response.setAnswer(outputMask.getMaskedText());
-        response.setReasoningContent(aiRes.reasoningContent());
-        response.setThinkingLevel(aiRes.thinkingLevel());
-        response.setUsage(aiRes.usage());
-        response.setRefused(aiRes.refused());
-        response.setRefusalReason(aiRes.refusalReason());
-        response.setDesensitized(inputMask.isDesensitized());
-        response.setDesensitizeTypes(inputMask.getTypes());
-        response.setQuestionMasked(inputMask.getMaskedText());
-        response.setRetrievalStrategy(aiRes.retrievalStrategy());
-        response.setLlmProvider(aiRes.llmProvider());
-        response.setLatencyMs(latencyMs);
-        response.setAuthorizedPoolSize(aiRes.authorizedPoolSize());
-        response.setMaxConfidence(aiRes.maxConfidence());
-        response.setCitations(aiRes.citations());
-        response.setPipelineSteps(fullSteps);
-
-        // 10. 持久化助手回复消息与会话活跃时间
-        QaMessage assistantMsg = new QaMessage();
-        assistantMsg.setSessionId(session.getId());
-        assistantMsg.setTraceId(traceId);
-        assistantMsg.setRole("assistant");
-        assistantMsg.setContent(outputMask.getMaskedText());
-        assistantMsg.setMetaJson(toJsonSafe(response));
-        assistantMsg.setCreatedAt(LocalDateTime.now());
-        messageMapper.insert(assistantMsg);
-        response.setMessageId(assistantMsg.getId());
-
-        if ("新合规会话".equals(session.getTitle())) {
-            session.setTitle(abbreviateTitle(inputMask.getMaskedText()));
-        }
-        session.setUpdatedAt(LocalDateTime.now());
-        sessionMapper.updateById(session);
-
-        // 11. 写入全链路审计日志
-        QaAuditLog audit = new QaAuditLog();
-        audit.setTraceId(traceId);
-        audit.setUserId(user.getUserId());
-        audit.setUsername(user.getUsername());
-        audit.setDepartment(user.getDepartment());
-        audit.setClearanceLevel(user.getClearanceLevel());
-        audit.setQuestionMasked(inputMask.getMaskedText());
-        audit.setDesensitized(inputMask.isDesensitized());
-        audit.setDesensitizeTypes(String.join(",", inputMask.getTypes()));
-        audit.setRetrievalStrategy(aiRes.retrievalStrategy());
-        audit.setHitDocIds(aiRes.citations().stream()
-                .map(c -> String.valueOf(c.getDocId()))
-                .distinct()
-                .collect(Collectors.joining(",")));
-        audit.setHitCitationsJson(toCitationsSummaryJson(aiRes.citations()));
-        audit.setRefused(aiRes.refused());
-        audit.setRefusalReason(aiRes.refusalReason());
-        audit.setLlmProvider(aiRes.llmProvider());
-        audit.setLatencyMs(latencyMs);
-        audit.setThinkingLevel(aiRes.thinkingLevel());
-        int totalTok = 0;
-        if (aiRes.usage() != null && aiRes.usage().get("totalTokens") instanceof Number n) {
-            totalTok = n.intValue();
-        }
-        audit.setTotalTokens(totalTok);
-        audit.setCreatedAt(LocalDateTime.now());
-        auditLogMapper.insert(audit);
-
-        return response;
+        return finalizeAndPersistResponse(user, session, traceId, startNs, inputMask, gatewaySteps, aiRes, cacheHit);
     }
 
     /**
      * 全链路 SSE 双流式问答（思考链 reasoning_delta + 正文 content_delta 实时推送）：
      * 1) 同步完成限流、PII 输入脱敏、会话落库；
-     * 2) 异步线程消费 Python SSE 流并无缓冲转发至浏览器 SseEmitter；
-     * 3) 流结束收到 done 帧后执行输出二次脱敏，并原子落盘助手消息与全链路审计日志。
+     * 2) 优先检查 RBAC 权限隔离缓存，命中时毫秒级秒回并节省全部 Token；
+     * 3) 未命中则异步线程消费 Python SSE 流并无缓冲转发至浏览器 SseEmitter；
+     * 4) 流结束收到 done 帧后执行输出二次脱敏，原子落盘助手消息与全链路审计日志，并回填缓存。
      */
     public SseEmitter askStream(UserPrincipal user, QaAskRequest req) {
         long startNs = System.nanoTime();
@@ -327,22 +257,13 @@ public class QaService {
         userMsg.setCreatedAt(LocalDateTime.now());
         messageMapper.insert(userMsg);
 
-        List<Map<String, Object>> gatewaySteps = List.of(
-                Map.of(
-                        "step", "JWT + RBAC 鉴权",
-                        "status", "ok",
-                        "detail", SecurityLevel.deptLabel(user.getDepartment()) + " · " + SecurityLevel.label(user.getClearanceLevel()),
-                        "durationMs", 1
-                ),
-                Map.of(
-                        "step", "PII 双端脱敏网关",
-                        "status", inputMask.isDesensitized() ? "warn" : "ok",
-                        "detail", inputMask.isDesensitized()
-                                ? "已自动掩码敏感信息：" + String.join(", ", inputMask.getTypes())
-                                : "未检出个人敏感信息",
-                        "durationMs", 1
-                )
-        );
+        List<Map<String, Object>> gatewaySteps = buildGatewaySteps(user, inputMask);
+
+        boolean cacheEligible = recentHistory.isEmpty() && !inputMask.isDesensitized();
+        String cacheKey = cacheEligible
+                ? qaCache.buildKey(user, strategy, qaMode, thinkingLevel, inputMask.getMaskedText())
+                : null;
+        AiServiceClient.AiRagResult cached = cacheEligible ? qaCache.get(cacheKey) : null;
 
         SseEmitter emitter = new SseEmitter(120_000L);
         AtomicBoolean closed = new AtomicBoolean(false);
@@ -364,6 +285,34 @@ public class QaService {
                 gwEvent.put("questionMasked", inputMask.getMaskedText());
                 gwEvent.put("pipelineSteps", gatewaySteps);
                 sendSseSafe(emitter, closed, gwEvent);
+
+                if (cached != null) {
+                    CitationDto.QaAskResponse finalResp = finalizeAndPersistResponse(
+                            user, session, traceId, startNs, inputMask, gatewaySteps, cached, true
+                    );
+                    Map<String, Object> metaEvent = new LinkedHashMap<>();
+                    metaEvent.put("type", "meta");
+                    metaEvent.put("intent", finalResp.getIntent());
+                    metaEvent.put("rewrittenQuery", finalResp.getRewrittenQuery());
+                    metaEvent.put("thinkingLevel", finalResp.getThinkingLevel());
+                    metaEvent.put("retrievalStrategy", finalResp.getRetrievalStrategy());
+                    metaEvent.put("authorizedPoolSize", finalResp.getAuthorizedPoolSize());
+                    metaEvent.put("maxConfidence", finalResp.getMaxConfidence());
+                    metaEvent.put("citations", finalResp.getCitations());
+                    metaEvent.put("pipelineSteps", finalResp.getPipelineSteps());
+                    metaEvent.put("cacheHit", true);
+                    sendSseSafe(emitter, closed, metaEvent);
+
+                    if (finalResp.getReasoningContent() != null && !finalResp.getReasoningContent().isBlank()) {
+                        sendSseSafe(emitter, closed, Map.of("type", "reasoning_delta", "delta", finalResp.getReasoningContent()));
+                    }
+                    sendSseSafe(emitter, closed, Map.of("type", "content_delta", "delta", finalResp.getAnswer()));
+                    sendSseSafe(emitter, closed, Map.of("type", "done", "data", finalResp));
+                    if (!closed.get()) {
+                        emitter.complete();
+                    }
+                    return;
+                }
 
                 aiServiceClient.streamRag(
                         inputMask.getMaskedText(), user, strategy, qaMode, finalThinking, topK, traceId, recentHistory,
@@ -393,8 +342,11 @@ public class QaService {
                                 sendSseSafe(emitter, closed, Map.of("type", type, "delta", node.path("delta").asText("")));
                             } else if ("done".equals(type)) {
                                 AiServiceClient.AiRagResult aiRes = aiServiceClient.parseRagResultNode(node.path("response"), strategy);
+                                if (isCacheableResult(cacheEligible, aiRes)) {
+                                    qaCache.put(cacheKey, aiRes);
+                                }
                                 CitationDto.QaAskResponse finalResp = finalizeAndPersistResponse(
-                                        user, session, traceId, startNs, inputMask, gatewaySteps, aiRes
+                                        user, session, traceId, startNs, inputMask, gatewaySteps, aiRes, false
                                 );
                                 sendSseSafe(emitter, closed, Map.of("type", "done", "data", finalResp));
                             }
@@ -417,6 +369,34 @@ public class QaService {
         return emitter;
     }
 
+    private List<Map<String, Object>> buildGatewaySteps(UserPrincipal user, DesensitizeResult inputMask) {
+        return List.of(
+                Map.of(
+                        "step", "JWT + RBAC 鉴权",
+                        "status", "ok",
+                        "detail", SecurityLevel.deptLabel(user.getDepartment()) + " · " + SecurityLevel.label(user.getClearanceLevel()),
+                        "durationMs", 1
+                ),
+                Map.of(
+                        "step", "PII 双端脱敏网关",
+                        "status", inputMask.isDesensitized() ? "warn" : "ok",
+                        "detail", inputMask.isDesensitized()
+                                ? "已自动掩码敏感信息：" + String.join(", ", inputMask.getTypes())
+                                : "未检出个人敏感信息",
+                        "durationMs", 1
+                )
+        );
+    }
+
+    private boolean isCacheableResult(boolean cacheEligible, AiServiceClient.AiRagResult aiRes) {
+        return cacheEligible
+                && aiRes != null
+                && !aiRes.refused()
+                && "policy_qa".equals(aiRes.intent())
+                && aiRes.answer() != null
+                && !aiRes.answer().isBlank();
+    }
+
     private CitationDto.QaAskResponse finalizeAndPersistResponse(
             UserPrincipal user,
             QaSession session,
@@ -424,14 +404,48 @@ public class QaService {
             long startNs,
             DesensitizeResult inputMask,
             List<Map<String, Object>> gatewaySteps,
-            AiServiceClient.AiRagResult aiRes
+            AiServiceClient.AiRagResult aiRes,
+            boolean cacheHit
     ) {
         DesensitizeResult outputMask = piiDesensitizer.desensitize(aiRes.answer());
         int latencyMs = (int) ((System.nanoTime() - startNs) / 1_000_000L);
+        boolean slowQuery = latencyMs >= SLOW_QUERY_THRESHOLD_MS;
+
+        if (slowQuery) {
+            log.warn("Slow RAG query detected [traceId={}, user={}, latencyMs={}ms, thinkingLevel={}, provider={}]",
+                    traceId, user.getUsername(), latencyMs, aiRes.thinkingLevel(), aiRes.llmProvider());
+        }
 
         List<Map<String, Object>> fullSteps = new ArrayList<>(gatewaySteps);
-        if (aiRes.pipelineSteps() != null) {
+        if (cacheHit) {
+            Object ver = qaCache.getStats().get("corpusVersion");
+            fullSteps.add(Map.of(
+                    "step", "RBAC 权限隔离缓存命中",
+                    "status", "ok",
+                    "detail", "命中权限域快照 (v" + ver + ")，跳过模型推理 · 0 Token 消耗",
+                    "durationMs", Math.max(1, latencyMs)
+            ));
+        } else if (aiRes.pipelineSteps() != null) {
             fullSteps.addAll(aiRes.pipelineSteps());
+        }
+
+        Map<String, Object> effectiveUsage = aiRes.usage();
+        int billedTokens = 0;
+        if (cacheHit) {
+            int savedTok = 0;
+            if (aiRes.usage() != null && aiRes.usage().get("totalTokens") instanceof Number n) {
+                savedTok = n.intValue();
+            }
+            Map<String, Object> zeroUsage = new LinkedHashMap<>();
+            zeroUsage.put("promptTokens", 0);
+            zeroUsage.put("completionTokens", 0);
+            zeroUsage.put("reasoningTokens", 0);
+            zeroUsage.put("totalTokens", 0);
+            zeroUsage.put("estimatedCostCny", 0.0);
+            zeroUsage.put("savedTokens", savedTok);
+            effectiveUsage = zeroUsage;
+        } else if (aiRes.usage() != null && aiRes.usage().get("totalTokens") instanceof Number n) {
+            billedTokens = n.intValue();
         }
 
         CitationDto.QaAskResponse response = new CitationDto.QaAskResponse();
@@ -442,15 +456,17 @@ public class QaService {
         response.setAnswer(outputMask.getMaskedText());
         response.setReasoningContent(aiRes.reasoningContent());
         response.setThinkingLevel(aiRes.thinkingLevel());
-        response.setUsage(aiRes.usage());
+        response.setUsage(effectiveUsage);
         response.setRefused(aiRes.refused());
         response.setRefusalReason(aiRes.refusalReason());
         response.setDesensitized(inputMask.isDesensitized());
         response.setDesensitizeTypes(inputMask.getTypes());
         response.setQuestionMasked(inputMask.getMaskedText());
         response.setRetrievalStrategy(aiRes.retrievalStrategy());
-        response.setLlmProvider(aiRes.llmProvider());
+        response.setLlmProvider(cacheHit ? "rbac_cache" : aiRes.llmProvider());
         response.setLatencyMs(latencyMs);
+        response.setCacheHit(cacheHit);
+        response.setSlowQuery(slowQuery);
         response.setAuthorizedPoolSize(aiRes.authorizedPoolSize());
         response.setMaxConfidence(aiRes.maxConfidence());
         response.setCitations(aiRes.citations());
@@ -489,14 +505,12 @@ public class QaService {
         audit.setHitCitationsJson(toCitationsSummaryJson(aiRes.citations()));
         audit.setRefused(aiRes.refused());
         audit.setRefusalReason(aiRes.refusalReason());
-        audit.setLlmProvider(aiRes.llmProvider());
+        audit.setLlmProvider(cacheHit ? "rbac_cache" : aiRes.llmProvider());
         audit.setLatencyMs(latencyMs);
         audit.setThinkingLevel(aiRes.thinkingLevel());
-        int totalTok = 0;
-        if (aiRes.usage() != null && aiRes.usage().get("totalTokens") instanceof Number n) {
-            totalTok = n.intValue();
-        }
-        audit.setTotalTokens(totalTok);
+        audit.setTotalTokens(billedTokens);
+        audit.setCacheHit(cacheHit);
+        audit.setSlowQuery(slowQuery);
         audit.setCreatedAt(LocalDateTime.now());
         auditLogMapper.insert(audit);
 

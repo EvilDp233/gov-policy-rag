@@ -1,5 +1,6 @@
 package com.govrag.controller;
 
+import com.govrag.cache.PermissionScopedQaCache;
 import com.govrag.client.AiServiceClient;
 import com.govrag.common.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,9 +18,11 @@ import java.util.Map;
 public class SettingsController {
 
     private final AiServiceClient aiServiceClient;
+    private final PermissionScopedQaCache qaCache;
 
-    public SettingsController(AiServiceClient aiServiceClient) {
+    public SettingsController(AiServiceClient aiServiceClient, PermissionScopedQaCache qaCache) {
         this.aiServiceClient = aiServiceClient;
+        this.qaCache = qaCache;
     }
 
     @GetMapping
@@ -40,7 +43,9 @@ public class SettingsController {
         if (body.get("ollamaModel") != null) payload.put("ollama_model", body.get("ollamaModel"));
         if (body.get("refusalThreshold") != null) payload.put("refusal_threshold", body.get("refusalThreshold"));
         if (body.get("defaultThinkingLevel") != null) payload.put("default_thinking_level", body.get("defaultThinkingLevel"));
-        return ApiResponse.ok(aiServiceClient.updateRuntimeConfig(payload));
+        Map<String, Object> updated = aiServiceClient.updateRuntimeConfig(payload);
+        qaCache.invalidateAll();
+        return ApiResponse.ok(updated);
     }
 
     @PostMapping("/test")

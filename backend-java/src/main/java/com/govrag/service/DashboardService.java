@@ -1,6 +1,7 @@
 package com.govrag.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.govrag.cache.PermissionScopedQaCache;
 import com.govrag.client.AiServiceClient;
 import com.govrag.entity.PolicyDocument;
 import com.govrag.entity.QaAuditLog;
@@ -27,17 +28,20 @@ public class DashboardService {
     private final QaAuditLogMapper auditLogMapper;
     private final QaSessionMapper sessionMapper;
     private final AiServiceClient aiServiceClient;
+    private final PermissionScopedQaCache qaCache;
 
     public DashboardService(
             PolicyDocumentMapper documentMapper,
             QaAuditLogMapper auditLogMapper,
             QaSessionMapper sessionMapper,
-            AiServiceClient aiServiceClient
+            AiServiceClient aiServiceClient,
+            PermissionScopedQaCache qaCache
     ) {
         this.documentMapper = documentMapper;
         this.auditLogMapper = auditLogMapper;
         this.sessionMapper = sessionMapper;
         this.aiServiceClient = aiServiceClient;
+        this.qaCache = qaCache;
     }
 
     public Map<String, Object> getOverview(UserPrincipal user) {
@@ -65,6 +69,8 @@ public class DashboardService {
         long upCount = logs.stream().filter(l -> "UP".equalsIgnoreCase(l.getFeedback())).count();
         long downCount = logs.stream().filter(l -> "DOWN".equalsIgnoreCase(l.getFeedback())).count();
         long totalTokens = logs.stream().mapToLong(l -> l.getTotalTokens() != null ? l.getTotalTokens() : 0L).sum();
+        long cacheHitCount = logs.stream().filter(l -> Boolean.TRUE.equals(l.getCacheHit())).count();
+        long slowQueryCount = logs.stream().filter(l -> Boolean.TRUE.equals(l.getSlowQuery())).count();
         long avgLatency = Math.round(logs.stream().mapToInt(l -> l.getLatencyMs() != null ? l.getLatencyMs() : 0).average().orElse(0.0));
 
         // 密级分布（按可见文档统计）
@@ -117,20 +123,24 @@ public class DashboardService {
             return m;
         }).toList();
 
+        Map<String, Object> kpis = new LinkedHashMap<>();
+        kpis.put("visibleDocCount", activeVisibleDocs);
+        kpis.put("totalDocCount", allDocs.size());
+        kpis.put("visibleChunkCount", visibleChunks);
+        kpis.put("totalQueries", totalQueries);
+        kpis.put("desensitizedCount", desensitizedCount);
+        kpis.put("refusedCount", refusedCount);
+        kpis.put("avgLatencyMs", avgLatency);
+        kpis.put("feedbackUp", upCount);
+        kpis.put("feedbackDown", downCount);
+        kpis.put("totalTokens", totalTokens);
+        kpis.put("cacheHitCount", cacheHitCount);
+        kpis.put("slowQueryCount", slowQueryCount);
+
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("scope", user.isAdmin() ? "GLOBAL" : "PERSONAL");
-        res.put("kpis", Map.of(
-                "visibleDocCount", activeVisibleDocs,
-                "totalDocCount", allDocs.size(),
-                "visibleChunkCount", visibleChunks,
-                "totalQueries", totalQueries,
-                "desensitizedCount", desensitizedCount,
-                "refusedCount", refusedCount,
-                "avgLatencyMs", avgLatency,
-                "feedbackUp", upCount,
-                "feedbackDown", downCount,
-                "totalTokens", totalTokens
-        ));
+        res.put("kpis", kpis);
+        res.put("cacheStats", qaCache.getStats());
         res.put("securityDistribution", securityDist);
         res.put("trend", Map.of("dates", trendDates, "total", trendTotal, "refused", trendRefused));
         res.put("visibleDocuments", docCards);

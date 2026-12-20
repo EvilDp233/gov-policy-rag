@@ -59,6 +59,8 @@ public class AuditService {
         long feedbackUp = all.stream().filter(l -> "UP".equalsIgnoreCase(l.getFeedback())).count();
         long feedbackDown = all.stream().filter(l -> "DOWN".equalsIgnoreCase(l.getFeedback())).count();
         long totalTokens = all.stream().mapToLong(l -> l.getTotalTokens() != null ? l.getTotalTokens() : 0L).sum();
+        long cacheHitCount = all.stream().filter(l -> Boolean.TRUE.equals(l.getCacheHit())).count();
+        long slowQueryCount = all.stream().filter(l -> Boolean.TRUE.equals(l.getSlowQuery())).count();
         double avgLatency = all.stream().mapToInt(l -> l.getLatencyMs() != null ? l.getLatencyMs() : 0).average().orElse(0.0);
 
         Map<String, Object> stats = new LinkedHashMap<>();
@@ -69,6 +71,8 @@ public class AuditService {
         stats.put("feedbackUpCount", feedbackUp);
         stats.put("feedbackDownCount", feedbackDown);
         stats.put("totalTokens", totalTokens);
+        stats.put("cacheHitCount", cacheHitCount);
+        stats.put("slowQueryCount", slowQueryCount);
         stats.put("avgLatencyMs", Math.round(avgLatency));
         return stats;
     }
@@ -80,7 +84,7 @@ public class AuditService {
 
         StringBuilder sb = new StringBuilder();
         sb.append('\uFEFF'); // UTF-8 BOM 确保 Excel 打开中文无乱码
-        sb.append("TraceId,时间,账号,部门,密级,脱敏提问,触发脱敏,脱敏类型,检索策略,是否拒答,拒答原因,模型通道,耗时(ms)\n");
+        sb.append("TraceId,时间,账号,部门,密级,脱敏提问,触发脱敏,脱敏类型,检索策略,是否拒答,拒答原因,模型通道,耗时(ms),缓存命中,慢查询\n");
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
         for (QaAuditLog l : logs) {
             sb.append(csv(l.getTraceId())).append(',')
@@ -95,7 +99,9 @@ public class AuditService {
                     .append(Boolean.TRUE.equals(l.getRefused()) ? "是" : "否").append(',')
                     .append(csv(l.getRefusalReason())).append(',')
                     .append(csv(l.getLlmProvider())).append(',')
-                    .append(l.getLatencyMs() != null ? l.getLatencyMs() : 0)
+                    .append(l.getLatencyMs() != null ? l.getLatencyMs() : 0).append(',')
+                    .append(Boolean.TRUE.equals(l.getCacheHit()) ? "是" : "否").append(',')
+                    .append(Boolean.TRUE.equals(l.getSlowQuery()) ? "是" : "否")
                     .append('\n');
         }
         return sb.toString().getBytes(StandardCharsets.UTF_8);
@@ -142,6 +148,8 @@ public class AuditService {
         m.put("feedbackNote", l.getFeedbackNote());
         m.put("thinkingLevel", l.getThinkingLevel());
         m.put("totalTokens", l.getTotalTokens() != null ? l.getTotalTokens() : 0);
+        m.put("cacheHit", Boolean.TRUE.equals(l.getCacheHit()));
+        m.put("slowQuery", Boolean.TRUE.equals(l.getSlowQuery()));
         m.put("createdAt", l.getCreatedAt());
         return m;
     }

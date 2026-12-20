@@ -47,6 +47,7 @@ export interface TokenUsageInfo {
   reasoningTokens: number
   totalTokens: number
   estimatedCostCny: number
+  savedTokens?: number
 }
 
 export interface QaAskResponse {
@@ -67,6 +68,8 @@ export interface QaAskResponse {
   retrievalStrategy: string
   llmProvider: string
   latencyMs: number
+  cacheHit?: boolean
+  slowQuery?: boolean
   authorizedPoolSize: number
   maxConfidence: number
   citations: CitationItem[]
@@ -283,4 +286,9 @@ export const reviewApi = {
     }).then((r) => r.data.data),
   exportHtml: (id: number) => http.get(`/reviews/${id}/report`, { responseType: 'blob' }),
   remove: (id: number) => http.delete<ApiEnvelope<any>>(`/reviews/${id}`).then((r) => r.data.data)
+}
+
+export const cacheApi = {
+  stats: () => http.get<ApiEnvelope<any>>('/cache/stats').then((r) => r.data.data),
+  clear: () => http.post<ApiEnvelope<any>>('/cache/clear').then((r) => r.data.data)
 }

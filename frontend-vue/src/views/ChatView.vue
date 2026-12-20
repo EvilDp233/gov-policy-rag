@@ -94,7 +94,13 @@
                 <el-tag v-else-if="msg.meta.citations?.length" type="success" size="small" effect="plain">
                   溯源 {{ msg.meta.citations.length }} 条 · 置信度 {{ ((msg.meta.maxConfidence || 0) * 100).toFixed(0) }}%
                 </el-tag>
-                <el-tag v-if="msg.meta.usage && msg.meta.usage.totalTokens > 0" size="small" type="info" effect="plain">
+                <el-tag v-if="msg.meta.cacheHit" type="success" size="small" effect="dark">
+                  ⚡ 权限隔离缓存命中 (0 tok<span v-if="msg.meta.usage?.savedTokens"> · 省 {{ msg.meta.usage.savedTokens }}</span>)
+                </el-tag>
+                <el-tag v-if="msg.meta.slowQuery" type="danger" size="small" effect="plain">
+                  慢查询 ≥3.5s
+                </el-tag>
+                <el-tag v-if="!msg.meta.cacheHit && msg.meta.usage && msg.meta.usage.totalTokens > 0" size="small" type="info" effect="plain">
                   思考:{{ thinkLabel(msg.meta.thinkingLevel) }} · {{ msg.meta.usage.totalTokens }} tok<span v-if="msg.meta.usage.reasoningTokens > 0">(思{{ msg.meta.usage.reasoningTokens }})</span> · ≈¥{{ Number(msg.meta.usage.estimatedCostCny || 0).toFixed(4) }}
                 </el-tag>
                 <span class="meta-text">{{ msg.meta.latencyMs }}ms · {{ msg.meta.llmProvider }} · {{ msg.meta.traceId }}</span>
@@ -463,6 +469,7 @@ async function handleSend() {
             retrievalStrategy: ev.retrievalStrategy,
             authorizedPoolSize: ev.authorizedPoolSize,
             maxConfidence: ev.maxConfidence,
+            cacheHit: ev.cacheHit,
             citations: ev.citations || [],
             pipelineSteps: ev.pipelineSteps || reactiveAssistant.meta?.pipelineSteps || []
           }

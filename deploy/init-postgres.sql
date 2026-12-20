@@ -55,6 +55,8 @@ CREATE TABLE IF NOT EXISTS qa_audit_log (
     feedback_note       VARCHAR(500),
     thinking_level      VARCHAR(16),
     total_tokens        INT          NOT NULL DEFAULT 0,
+    cache_hit           BOOLEAN      NOT NULL DEFAULT FALSE,
+    slow_query          BOOLEAN      NOT NULL DEFAULT FALSE,
     created_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

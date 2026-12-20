@@ -54,6 +54,8 @@ public class CitationDto {
         private String retrievalStrategy;
         private String llmProvider;
         private int latencyMs;
+        private boolean cacheHit;
+        private boolean slowQuery;
         private int authorizedPoolSize;
         private double maxConfidence;
         private List<CitationDto> citations;
@@ -93,6 +95,10 @@ public class CitationDto {
         public void setLlmProvider(String llmProvider) { this.llmProvider = llmProvider; }
         public int getLatencyMs() { return latencyMs; }
         public void setLatencyMs(int latencyMs) { this.latencyMs = latencyMs; }
+        public boolean isCacheHit() { return cacheHit; }
+        public void setCacheHit(boolean cacheHit) { this.cacheHit = cacheHit; }
+        public boolean isSlowQuery() { return slowQuery; }
+        public void setSlowQuery(boolean slowQuery) { this.slowQuery = slowQuery; }
         public int getAuthorizedPoolSize() { return authorizedPoolSize; }
         public void setAuthorizedPoolSize(int authorizedPoolSize) { this.authorizedPoolSize = authorizedPoolSize; }
         public double getMaxConfidence() { return maxConfidence; }

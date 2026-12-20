@@ -1,6 +1,8 @@
 package com.govrag;
 
+import com.govrag.cache.PermissionScopedQaCache;
 import com.govrag.client.AiServiceClient;
+import com.govrag.common.TraceIdHolder;
 import com.govrag.desensitize.DesensitizeResult;
 import com.govrag.desensitize.PiiDesensitizer;
 import com.govrag.dto.CitationDto;
@@ -52,6 +54,9 @@ class GovPolicyRagBackendTests {
 
     @Autowired
     private UserAdminService userAdminService;
+
+    @Autowired
+    private PermissionScopedQaCache qaCache;
 
     @MockBean
     private AiServiceClient aiServiceClient;
@@ -128,7 +133,9 @@ class GovPolicyRagBackendTests {
         UserPrincipal emp = new UserPrincipal(1L, "emp_zhang", "张明", "EMPLOYEE", "RD", 1);
         QaAskRequest qaReq = new QaAskRequest();
         qaReq.setQuestion("我手机号13987654321，出差深圳住宿费上限多少？");
+        TraceIdHolder.clear();
         CitationDto.QaAskResponse resp = qaService.ask(emp, qaReq);
+        TraceIdHolder.clear();
 
         assertThat(resp.getSessionId()).isNotNull();
         assertThat(resp.getMessageId()).isNotNull();
@@ -146,5 +153,85 @@ class GovPolicyRagBackendTests {
         assertThat(latest.getQuestionMasked()).doesNotContain("13987654321");
         assertThat(latest.getFeedback()).isEqualTo("UP");
         assertThat(latest.getFeedbackNote()).isEqualTo("条款精准");
+    }
+
+    @Test
+    void testPermissionScopedCacheIsolationAndInvalidation() {
+        qaCache.invalidateAll();
+        Mockito.reset(aiServiceClient);
+
+        CitationDto citation = new CitationDto();
+        citation.setDocId(1L);
+        citation.setDocCode("GOV-ADM-2026-01");
+        citation.setDocTitle("员工差旅费与日常报销管理办法（2026修订版）");
+        citation.setArticleNo("第六条");
+        citation.setScore(0.95);
+        citation.setSnippet("一线城市不超过500元/人·天");
+
+        Mockito.when(aiServiceClient.queryRag(anyString(), any(), anyString(), anyString(), any(), anyInt(), anyString(), anyList()))
+                .thenReturn(new AiServiceClient.AiRagResult(
+                        "policy_qa",
+                        null,
+                        "一线城市普通员工住宿上限为500元/天。",
+                        "依据第六条核验",
+                        "low",
+                        Map.of("promptTokens", 150, "completionTokens", 100, "reasoningTokens", 30, "totalTokens", 250, "estimatedCostCny", 0.0005),
+                        false,
+                        null,
+                        "hybrid_rerank",
+                        "openai_compat",
+                        11,
+                        0.95,
+                        List.of(citation),
+                        List.of(Map.of("step", "Pre-Filtering 混合检索", "status", "ok", "detail", "命中1条", "durationMs", 8))
+                ));
+
+        UserPrincipal emp = new UserPrincipal(1L, "emp_zhang", "张明", "EMPLOYEE", "RD", 1);
+        UserPrincipal admin = new UserPrincipal(3L, "fin_admin", "王强", "ADMIN", "FINANCE", 3);
+
+        // 1) 首次提问：缓存未命中，调用 AI 1 次
+        QaAskRequest r1 = new QaAskRequest();
+        r1.setQuestion("出差北京住宿费报销上限是多少？");
+        r1.setThinkingLevel("low");
+        TraceIdHolder.clear();
+        CitationDto.QaAskResponse resp1 = qaService.ask(emp, r1);
+        assertThat(resp1.isCacheHit()).isFalse();
+        Mockito.verify(aiServiceClient, Mockito.times(1))
+                .queryRag(anyString(), any(), anyString(), anyString(), any(), anyInt(), anyString(), anyList());
+
+        // 2) 同权限域、同语义（标点/语气词不同）：命中权限隔离缓存，0 新增 AI 调用，0 Token
+        QaAskRequest r2 = new QaAskRequest();
+        r2.setQuestion("请问出差北京住宿费报销上限是多少吗");
+        r2.setThinkingLevel("low");
+        TraceIdHolder.clear();
+        CitationDto.QaAskResponse resp2 = qaService.ask(emp, r2);
+        assertThat(resp2.isCacheHit()).isTrue();
+        assertThat(resp2.getLlmProvider()).isEqualTo("rbac_cache");
+        assertThat(((Number) resp2.getUsage().get("totalTokens")).intValue()).isEqualTo(0);
+        Mockito.verify(aiServiceClient, Mockito.times(1))
+                .queryRag(anyString(), any(), anyString(), anyString(), any(), anyInt(), anyString(), anyList());
+
+        // 3) 不同角色/密级（fin_admin）问相同问题：必须未命中，杜绝跨权限域串缓存
+        QaAskRequest r3 = new QaAskRequest();
+        r3.setQuestion("出差北京住宿费报销上限是多少？");
+        r3.setThinkingLevel("low");
+        TraceIdHolder.clear();
+        CitationDto.QaAskResponse resp3 = qaService.ask(admin, r3);
+        assertThat(resp3.isCacheHit()).isFalse();
+        Mockito.verify(aiServiceClient, Mockito.times(2))
+                .queryRag(anyString(), any(), anyString(), anyString(), any(), anyInt(), anyString(), anyList());
+
+        // 4) 制度变更触发全局版本号递增失效后，emp 再次提问必须穿透缓存重新检索
+        qaCache.invalidateAll();
+        TraceIdHolder.clear();
+        CitationDto.QaAskResponse resp4 = qaService.ask(emp, r1);
+        TraceIdHolder.clear();
+        assertThat(resp4.isCacheHit()).isFalse();
+        Mockito.verify(aiServiceClient, Mockito.times(3))
+                .queryRag(anyString(), any(), anyString(), anyString(), any(), anyInt(), anyString(), anyList());
+
+        Map<String, Object> stats = qaCache.getStats();
+        assertThat(((Number) stats.get("hits")).longValue()).isGreaterThanOrEqualTo(1L);
+        assertThat(((Number) stats.get("savedTokens")).longValue()).isGreaterThanOrEqualTo(250L);
     }
 }

@@ -29,6 +29,8 @@ public class QaAuditLog {
     private String feedbackNote;
     private String thinkingLevel;
     private Integer totalTokens;
+    private Boolean cacheHit;
+    private Boolean slowQuery;
     private LocalDateTime createdAt;
 
     public Long getId() { return id; }
@@ -71,6 +73,10 @@ public class QaAuditLog {
     public void setThinkingLevel(String thinkingLevel) { this.thinkingLevel = thinkingLevel; }
     public Integer getTotalTokens() { return totalTokens; }
     public void setTotalTokens(Integer totalTokens) { this.totalTokens = totalTokens; }
+    public Boolean getCacheHit() { return cacheHit; }
+    public void setCacheHit(Boolean cacheHit) { this.cacheHit = cacheHit; }
+    public Boolean getSlowQuery() { return slowQuery; }
+    public void setSlowQuery(Boolean slowQuery) { this.slowQuery = slowQuery; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }
